@@ -11,6 +11,12 @@ const ShapeElement = {
     icon: '⬛',
     className: 'element-shape',
 
+    gl: {
+        props: ['x', 'y', 'width', 'height', 'bg', 'borderCol', 'borderWidth', 'borderStyle'],
+        numericProps: ['x', 'y', 'width', 'height', 'borderWidth'],
+        body: null,
+    },
+
     defaults(ctx) {
         const scale = state.slideWidth / 1920;
         return {
@@ -26,8 +32,7 @@ const ShapeElement = {
     },
 
     renderDom(domEl, el, ctx) {
-        // Shapes are purely visual boxes — the common box styles
-        // (position/size/background/border) already applied by the editor.
+        // Shapes are purely visual boxes — common box styles handle layout/appearance.
     },
 
     exportInner(el) {
@@ -35,7 +40,7 @@ const ShapeElement = {
     },
 
     properties(el, elIndex) {
-        return ''; // shape-specific properties: none (common ones cover it)
+        return '';
     },
 };
 

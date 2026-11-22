@@ -1,55 +1,46 @@
 // ============================================================
 // core/gl/glformat.js — The Gluon (.gl) project format.
-// A Quarkdown-flavored, human-readable serialization of the
-// slide state. Pure functions: text <-> plain data objects.
-// The editor's in-memory model is unchanged; .gl is the file
-// projection only.
-//
-// FORMAT
-// ------
-//   # comment
-//   .project {name} version:2 width:1920 height:1080 grid:20 darkmode:no nextid:7
-//   .slide {Title} id:1
-//   .element.text id:3 x:200 y:200 width:800 height:160 fontSize:42 ...
-//     Indented body lines (Markdown / LaTeX) belong to the element.
-//     For .element.figure the indented body is the image data URI.
+// Generic serializer/parser driven by each element's `gl` spec
+// in ElementRegistry, with indented block bodies.
 // ============================================================
+
+import { ElementRegistry } from '../registry.js';
 
 export const GL_FORMAT_VERSION = 2;
 
 const BODY_INDENT = '  ';
-
-// Universal header params, in output order.
 const PROJECT_PARAMS = ['version', 'width', 'height', 'grid', 'darkmode', 'nextid'];
-
-// Per-type element property whitelists, in output order.
-// 'body' names the property serialized as an indented block body
-// (instead of an inline parameter). Omitted / null => no body.
-const SCHEMAS = {
-    text: {
-        props: [
-            'x', 'y', 'width', 'height', 'fontSize', 'fontFamily', 'fontColor',
-            'textAlign', 'verticalAlign', 'bg', 'borderCol', 'borderWidth', 'borderStyle',
-        ],
-        body: 'content',
-    },
-    shape: {
-        props: ['x', 'y', 'width', 'height', 'bg', 'borderCol', 'borderWidth', 'borderStyle'],
-        body: null,
-    },
-    figure: {
-        props: [
-            'x', 'y', 'width', 'height', 'filePath', 'originalPath',
-            'bg', 'borderCol', 'borderWidth', 'borderStyle',
-        ],
-        body: 'src',
-    },
-};
-
 const DIRECTIVE_RE = /^\.(project|slide|element)(?:\.([a-zA-Z0-9_-]+))?(?=\s|$|\{)/;
-const NUMERIC_PROPS = new Set(['x', 'y', 'width', 'height', 'fontSize', 'borderWidth']);
+
+const DEFAULT_NUMERIC_PROPS = new Set(['x', 'y', 'width', 'height', 'fontSize', 'borderWidth']);
+const COMMON_ELEMENT_PROPS = [
+    'x', 'y', 'width', 'height', 'bg', 'borderCol', 'borderWidth', 'borderStyle',
+];
+
+function getElementGlSpec(type) {
+    const def = ElementRegistry.get ? ElementRegistry.get(type) : null;
+    const gl = def && def.gl ? def.gl : null;
+    return {
+        registered: Boolean(def),
+        props: Array.isArray(gl?.props) ? gl.props : COMMON_ELEMENT_PROPS,
+        body: gl && 'body' in gl ? gl.body : null,
+        numericProps: new Set(
+            Array.isArray(gl?.numericProps) ? gl.numericProps : DEFAULT_NUMERIC_PROPS
+        ),
+        serializeBody: typeof gl?.serializeBody === 'function' ? gl.serializeBody : null,
+        parseBody: typeof gl?.parseBody === 'function' ? gl.parseBody : null,
+    };
+}
 
 // ---------- low-level encoding ----------
+
+function normalizeGlText(text) {
+    return String(text ?? '')
+        .replace(/[\u200B-\u200D\uFEFF]/g, '')
+        .replace(/\u00A0/g, ' ')
+        .replace(/\uFF0E/g, '.')
+        .replace(/\r\n|\r|\u2028|\u2029/g, '\n');
+}
 
 function encodeBraceArg(value) {
     return String(value ?? '')
@@ -80,7 +71,6 @@ function encodeParamValue(value) {
     return s;
 }
 
-/** Parse `k:v k:"v v" k:v` pairs off a directive line. */
 function parseParams(line) {
     const params = {};
     const re = /([a-zA-Z0-9_]+):(?:"((?:[^"\\]|\\.)*)"|(\S*))/g;
@@ -116,14 +106,9 @@ function unindentBodyLine(line) {
 
 // ---------- serializer ----------
 
-/**
- * Serializes a project-state-like object to .gl text.
- * Deterministic: fixed property order, no timestamps, no locale.
- */
 export function serializeGl(project) {
     const lines = [];
     lines.push('# Gluon slide project — saved by Slide Studio');
-    lines.push('# Elements: .element.text | .element.shape | .element.figure');
     lines.push('# Indented lines after an .element.* directive form its body.');
 
     const headerParams = {
@@ -157,51 +142,48 @@ export function serializeGl(project) {
 }
 
 function serializeElementDirective(el) {
-    const schema = SCHEMAS[el.type];
+    const spec = getElementGlSpec(el.type);
     const idVal = (el.id !== undefined && el.id !== null) ? encodeParamValue(el.id) : '';
-    if (!schema) {
+
+    if (!spec.registered) {
         const raw = Object.keys(el)
             .filter(k => k !== 'type' && k !== 'id' && el[k] !== undefined && el[k] !== null)
+            .filter(k => !(typeof el[k] === 'string' && el[k].startsWith('data:')))
             .map(k => `${k}:${encodeParamValue(typeof el[k] === 'object' ? JSON.stringify(el[k]) : el[k])}`)
             .join(' ');
         return `.element.${el.type} id:${idVal}${raw ? ' ' + raw : ''}`;
     }
+
     const parts = [`id:${idVal}`];
-    schema.props.forEach(key => {
+    spec.props.forEach(key => {
         const v = el[key];
         if (v === undefined || v === null || v === '') return;
+        if (typeof v === 'string' && v.startsWith('data:')) return;
         parts.push(`${key}:${encodeParamValue(v)}`);
     });
     return `.element.${el.type} ${parts.join(' ')}`;
 }
 
-function serializeElementBody(el) {
-    const schema = SCHEMAS[el.type];
-    if (!schema || !schema.body) return null;
-
-    const raw = String(el[schema.body] ?? '');
-    if (raw === '') return null;
-
+function defaultSerializeBody(el, bodyProp) {
+    if (!bodyProp) return null;
+    const raw = String(el[bodyProp] ?? '');
+    if (raw === '' || raw.startsWith('data:')) return null;
     return raw
         .split('\n')
         .map(indentBodyLine)
         .join('\n');
 }
 
-// ---------- parser ----------
-
-/**
- * Parses .gl text into a project data object of the exact shape
- * deserializeProject() expects. Throws Error with a friendly
- * message on malformed input.
- */
-function normalizeGlText(text) {
-    return String(text ?? '')
-        .replace(/[\u200B-\u200D\uFEFF]/g, '')
-        .replace(/\u00A0/g, ' ')
-        .replace(/\uFF0E/g, '.')
-        .replace(/\r\n|\r|\u2028|\u2029/g, '\n');
+function serializeElementBody(el) {
+    const spec = getElementGlSpec(el.type);
+    if (!spec.body) return null;
+    if (spec.serializeBody) {
+        return spec.serializeBody(el, (targetEl) => defaultSerializeBody(targetEl, spec.body));
+    }
+    return defaultSerializeBody(el, spec.body);
 }
+
+// ---------- parser ----------
 
 export function parseGl(text) {
     const project = {
@@ -225,12 +207,10 @@ export function parseGl(text) {
         const line = rawLines[i].replace(/\s+$/, '');
         const trimmedStart = line.replace(/^[\s\p{Cf}]+/u, '');
 
-        // Comments outside an element body
         if (!currentElement && trimmedStart.startsWith('#')) {
             continue;
         }
 
-        // Directives (.project, .slide, .element.*)
         const dirMatch = trimmedStart.match(DIRECTIVE_RE);
         if (dirMatch) {
             flushBody(currentElement, bodyLines);
@@ -260,11 +240,8 @@ export function parseGl(text) {
                 if (!currentSlide) {
                     throw new Error(`Line ${i + 1}: .element.${subtype ?? '?'} appears before any .slide`);
                 }
-                if (!SCHEMAS[subtype]) {
-                    throw new Error(
-                        `Line ${i + 1}: Unknown element type: .element.${subtype}. ` +
-                        `Known types: ${Object.keys(SCHEMAS).join(', ')}.`
-                    );
+                if (!subtype) {
+                    throw new Error(`Line ${i + 1}: Missing element subtype on .element directive.`);
                 }
                 currentElement = buildElement(subtype, params);
                 currentSlide.elements.push(currentElement);
@@ -273,7 +250,6 @@ export function parseGl(text) {
             continue;
         }
 
-        // Blank lines: keep internal blank lines only when followed by more body lines
         if (line.trim() === '') {
             if (currentElement && bodyLines !== null && hasMoreBodyLines(rawLines, i + 1)) {
                 bodyLines.push('');
@@ -281,7 +257,6 @@ export function parseGl(text) {
             continue;
         }
 
-        // Non-blank, non-directive line -> must belong to the current element's body
         if (!currentElement) {
             throw new Error(`Line ${i + 1}: Unexpected content before any element: "${line.slice(0, 60)}"`);
         }
@@ -302,16 +277,6 @@ export function parseGl(text) {
     return project;
 }
 
-export function looksLikeGl(content) {
-    const lines = normalizeGlText(content).split('\n');
-    for (const line of lines) {
-        const t = line.trim();
-        if (t === '' || t.startsWith('#')) continue;
-        return !t.startsWith('{') && DIRECTIVE_RE.test(t);
-    }
-    return false;
-}
-
 function hasMoreBodyLines(rawLines, startIndex) {
     for (let j = startIndex; j < rawLines.length; j++) {
         const candidate = rawLines[j].replace(/\s+$/, '');
@@ -325,30 +290,32 @@ function hasMoreBodyLines(rawLines, startIndex) {
 
 function flushBody(element, bodyLines) {
     if (!element || !bodyLines) return;
-    const schema = SCHEMAS[element.type];
     while (bodyLines.length && bodyLines[0] === '') bodyLines.shift();
     while (bodyLines.length && bodyLines[bodyLines.length - 1] === '') bodyLines.pop();
-    if (schema && schema.body) {
-        element[schema.body] = bodyLines.join('\n');
+
+    const spec = getElementGlSpec(element.type);
+    const joined = bodyLines.join('\n');
+
+    if (spec.parseBody) {
+        spec.parseBody(joined, element);
+    } else if (spec.body) {
+        element[spec.body] = joined;
     }
     element._hadBody = bodyLines.length > 0;
 }
 
 function extractBraceArg(rest) {
     rest = rest.replace(/^\s+/, '');
-    if (!rest.startsWith('{')) return {value: '', rawLength: 0};
+    if (!rest.startsWith('{')) return { value: '', rawLength: 0 };
     let depth = 0;
     for (let i = 0; i < rest.length; i++) {
         const ch = rest[i];
-        if (ch === '\\') {
-            i++;
-            continue;
-        }
+        if (ch === '\\') { i++; continue; }
         if (ch === '{') depth++;
         else if (ch === '}') {
             depth--;
             if (depth === 0) {
-                return {value: decodeBraceArg(rest.slice(1, i)), rawLength: i + 1};
+                return { value: decodeBraceArg(rest.slice(1, i)), rawLength: i + 1 };
             }
         }
     }
@@ -380,12 +347,14 @@ function applyProjectParams(project, name, params) {
 
 function buildElement(type, params) {
     const rawId = params.id !== undefined && params.id !== '' ? Number(params.id) : NaN;
-    const el = {type, id: Number.isFinite(rawId) ? rawId : null};
-    const schema = SCHEMAS[type];
-    schema.props.forEach(key => {
+    const el = { type, id: Number.isFinite(rawId) ? rawId : null };
+    const spec = getElementGlSpec(type);
+
+    const keysToRead = spec.registered ? spec.props : Object.keys(params).filter(k => k !== 'id');
+    keysToRead.forEach(key => {
         if (params[key] === undefined) return;
         const raw = params[key];
-        if (NUMERIC_PROPS.has(key)) {
+        if (spec.numericProps.has(key)) {
             const num = Number(raw);
             el[key] = Number.isFinite(num) ? num : 0;
         } else {
@@ -393,4 +362,14 @@ function buildElement(type, params) {
         }
     });
     return el;
+}
+
+export function looksLikeGl(content) {
+    const lines = normalizeGlText(content).split('\n');
+    for (const line of lines) {
+        const t = line.trim();
+        if (t === '' || t.startsWith('#')) continue;
+        return !t.startsWith('{') && DIRECTIVE_RE.test(t);
+    }
+    return false;
 }

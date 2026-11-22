@@ -1,9 +1,7 @@
 // ============================================================
 // elements/figure/figure.js — Figure/image element.
-// Fixed version: no static import of editor.js. After assigning
-// a figure source we dispatch 'slide-content-changed' (canvas +
-// properties) and 'slide-thumbnail-changed' (thumbnail only).
-// Figure drop/browse bridges are exposed on window for inline handlers.
+// Stores only paths in .gl (never base64 data URIs) and hydrates
+// `el.src` in memory when a project is opened.
 // ============================================================
 
 import { state, pyApi, markDirty } from '../../core/state.js';
@@ -22,7 +20,7 @@ async function processAndAssignFigure(elIndex, filePath) {
     const api = pyApi();
     if (api && state.projectFolder) {
         const res = await api.import_figure(state.projectFolder, filePath);
-        if (res.success) {
+        if (res && res.success) {
             assignFigureSource(elIndex, res.data_uri, filePath, res.relative_path);
             return;
         }
@@ -35,9 +33,9 @@ function assignFigureSource(elIndex, dataUri, originalPath, storedPath) {
     if (!slide || !slide.elements[elIndex]) return;
 
     const el = slide.elements[elIndex];
-    el.src = dataUri;
-    el.originalPath = originalPath;
-    el.filePath = storedPath;
+    el.src = (typeof dataUri === 'string' && dataUri.startsWith('data:')) ? dataUri : (dataUri || '');
+    el.originalPath = originalPath || '';
+    el.filePath = storedPath || '';
     el.borderStyle = 'solid';
     markDirty();
     notifyFullRender();
@@ -49,10 +47,13 @@ async function handleFigureDrop(e, elIndex) {
     if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
         const file = e.dataTransfer.files[0];
         if (file.path) {
-            processAndAssignFigure(elIndex, file.path);
+            await processAndAssignFigure(elIndex, file.path);
         } else {
-            const blobUrl = URL.createObjectURL(file);
-            assignFigureSource(elIndex, blobUrl, file.name, file.name);
+            const reader = new FileReader();
+            reader.onload = () => {
+                assignFigureSource(elIndex, String(reader.result || ''), file.name, file.name);
+            };
+            reader.readAsDataURL(file);
         }
     }
 }
@@ -61,8 +62,8 @@ async function browseFigurePath(elIndex) {
     const api = pyApi();
     if (api) {
         const res = await api.select_figure_file();
-        if (res.success && res.path) {
-            processAndAssignFigure(elIndex, res.path);
+        if (res && res.success && res.path) {
+            await processAndAssignFigure(elIndex, res.path);
         }
     } else {
         const path = prompt('Enter path or URL to figure:');
@@ -89,15 +90,60 @@ function absoluteLocalPath(localPath) {
     return localPath;
 }
 
-// Inline-handler bridge for canvas placeholder clicks and
-// properties-panel buttons.
+/**
+ * Hydrates in-memory `el.src` for figure elements from `filePath` /
+ * `originalPath` without modifying `.gl` serialization.
+ */
+export async function hydrateFigureElements(slides, projectFolder) {
+    const api = pyApi();
+    if (!api || typeof api.load_figure_data_uri !== 'function' || !Array.isArray(slides)) {
+        return;
+    }
+
+    const candidatesToLoad = [];
+    for (const slide of slides) {
+        for (const el of (slide.elements || [])) {
+            if (el.type !== 'figure') continue;
+            if (typeof el.src === 'string' && el.src.startsWith('data:')) continue;
+            const targetPath = el.filePath || el.originalPath || '';
+            if (targetPath) {
+                candidatesToLoad.push({ el, targetPath });
+            }
+        }
+    }
+
+    await Promise.all(candidatesToLoad.map(async ({ el, targetPath }) => {
+        try {
+            const res = await api.load_figure_data_uri(projectFolder || '', targetPath);
+            if (res && res.success && res.data_uri) {
+                el.src = res.data_uri;
+            } else if (!el.src && targetPath) {
+                el.src = targetPath;
+            }
+        } catch (err) {
+            console.warn('Could not hydrate figure:', targetPath, err);
+        }
+    }));
+}
+
 window.SlideStudioFigure = { browseFigurePath, handleFigureDrop, openPathInSystem };
 
 const FigureElement = {
     type: 'figure',
     label: 'Add Figure',
     icon: '🖼️',
-    className: 'element-shape', // box styling shared with shapes
+    className: 'element-shape',
+
+    gl: {
+        props: [
+            'x', 'y', 'width', 'height', 'filePath', 'originalPath',
+            'bg', 'borderCol', 'borderWidth', 'borderStyle',
+        ],
+        numericProps: ['x', 'y', 'width', 'height', 'borderWidth'],
+        body: null,
+        serializeBody: () => null,
+        parseBody: () => {},
+    },
 
     defaults(ctx) {
         const scale = state.slideWidth / 1920;

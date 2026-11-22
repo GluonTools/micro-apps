@@ -42,6 +42,15 @@ const TextElement = {
     icon: '📝',
     className: 'element-text',
 
+    gl: {
+        props: [
+            'x', 'y', 'width', 'height', 'fontSize', 'fontFamily', 'fontColor',
+            'textAlign', 'verticalAlign', 'bg', 'borderCol', 'borderWidth', 'borderStyle',
+        ],
+        numericProps: ['x', 'y', 'width', 'height', 'fontSize', 'borderWidth'],
+        body: 'content',
+    },
+
     defaults(ctx) {
         const scale = state.slideWidth / 1920;
         return {

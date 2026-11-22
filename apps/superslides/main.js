@@ -18,6 +18,7 @@ import {initKeyboardShortcuts} from './core/clipboard.js';
 
 // Side-effectful import: each element module self-registers.
 import './elements/index.js';
+import {hydrateFigureElements} from './elements/figure/figure.js';
 
 // Editor + export modules.
 import {
@@ -170,6 +171,8 @@ async function openProjectByPath(path, content) {
         state.projectPath = path;
         const lastSep = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
         state.projectFolder = lastSep > 0 ? path.slice(0, lastSep) : null;
+
+        await hydrateFigureElements(state.slides, state.projectFolder);
 
         document.body.classList.toggle('dark-mode', state.isDarkMode);
         applyThemeToggle();

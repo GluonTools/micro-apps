@@ -290,8 +290,8 @@ class Api:
                 browser,
                 '--headless',
                 '--disable-gpu',
-                '--no-sandbox',  # <--- Fixes Linux zygote / broken pipe crash
-                '--disable-dev-shm-usage',  # <--- Fixes shared memory limitations
+                '--no-sandbox',
+                '--disable-dev-shm-usage',
                 f'--print-to-pdf={os.path.abspath(pdf_path)}',
                 '--no-pdf-header-footer',
                 f'--virtual-time-budget={wait_ms}',
@@ -326,7 +326,6 @@ class Api:
             with open(recents_file, "r", encoding="utf-8") as f:
                 projects = json.load(f)
 
-            # Safely check if path exists for each dictionary entry
             valid = []
             for p in projects:
                 if isinstance(p, dict):
@@ -334,7 +333,6 @@ class Api:
                     if path and os.path.exists(path):
                         valid.append(p)
 
-            # Save the cleaned list back
             with open(recents_file, "w", encoding="utf-8") as f:
                 json.dump(valid, f, indent=2)
             return {"success": True, "projects": valid}
@@ -352,15 +350,69 @@ class Api:
         except Exception:
             projects = []
 
-        # Remove existing entry with same path to avoid duplicates
         projects = [p for p in projects if isinstance(p, dict) and p.get("path") != path]
         projects.insert(0, {"name": name, "path": path})
-        projects = projects[:10]  # Keep up to 10 recent projects
+        projects = projects[:10]
 
         try:
             with open(recents_file, "w", encoding="utf-8") as f:
                 json.dump(projects, f, indent=2)
             return {"success": True}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def _resolve_figure_path(self, project_folder, file_path):
+        if not file_path:
+            return None
+        if os.path.isabs(file_path) and os.path.exists(file_path):
+            return file_path
+        if project_folder:
+            candidate = os.path.join(project_folder, file_path)
+            if os.path.exists(candidate):
+                return candidate
+        if os.path.exists(file_path):
+            return file_path
+        return None
+
+    def load_figure_data_uri(self, project_folder, file_path):
+        """Load a figure image from disk into a data URI in memory only."""
+        try:
+            resolved = self._resolve_figure_path(project_folder, file_path)
+            if not resolved:
+                return {"success": False, "error": "Figure file not found."}
+
+            ext = os.path.splitext(resolved)[1].lower()
+            if ext in ['.pdf', '.eps']:
+                try:
+                    from pdf2image import convert_from_path
+                    images = convert_from_path(resolved, first_page=1, last_page=1)
+                    if images:
+                        buffered = io.BytesIO()
+                        images[0].save(buffered, format="PNG")
+                        encoded = base64.b64encode(buffered.getvalue()).decode('utf-8')
+                        return {"success": True, "path": resolved, "data_uri": f"data:image/png;base64,{encoded}"}
+                except Exception:
+                    pass
+                img = Image.open(resolved).convert("RGB")
+                buffered = io.BytesIO()
+                img.save(buffered, format="PNG")
+                encoded = base64.b64encode(buffered.getvalue()).decode('utf-8')
+                return {"success": True, "path": resolved, "data_uri": f"data:image/png;base64,{encoded}"}
+
+            mime_type = "image/png"
+            if ext in ['.jpg', '.jpeg']:
+                mime_type = "image/jpeg"
+            elif ext == '.svg':
+                mime_type = "image/svg+xml"
+
+            with open(resolved, "rb") as f:
+                encoded = base64.b64encode(f.read()).decode('utf-8')
+
+            return {
+                "success": True,
+                "path": resolved,
+                "data_uri": f"data:{mime_type};base64,{encoded}"
+            }
         except Exception as e:
             return {"success": False, "error": str(e)}
 
@@ -377,7 +429,6 @@ class Api:
             base, ext = os.path.splitext(filename)
             dest_path = os.path.join(fig_dir, filename)
 
-            # Prevent name collisions if a file with the same name already exists
             counter = 1
             while os.path.exists(dest_path) and os.path.abspath(dest_path) != os.path.abspath(source_path):
                 dest_path = os.path.join(fig_dir, f"{base}_{counter}{ext}")
@@ -386,27 +437,21 @@ class Api:
             shutil.copy2(source_path, dest_path)
             rel_path = os.path.relpath(dest_path, project_folder)
 
-            # Read into data URI for immediate reliable rendering
-            with open(dest_path, "rb") as f:
-                encoded = base64.b64encode(f.read()).decode('utf-8')
-
-            mime_type = "image/png"
-            if dest_path.lower().endswith(('.jpg', '.jpeg')):
-                mime_type = "image/jpeg"
-            elif dest_path.lower().endswith('.svg'):
-                mime_type = "image/svg+xml"
+            loaded = self.load_figure_data_uri(project_folder, rel_path)
+            if not loaded.get("success"):
+                return loaded
 
             return {
                 "success": True,
                 "path": dest_path,
                 "relative_path": rel_path,
-                "data_uri": f"data:{mime_type};base64,{encoded}"
+                "data_uri": loaded["data_uri"],
             }
         except Exception as e:
             return {"success": False, "error": str(e)}
 
     def select_figure_file(self):
-        """Open dialog to pick a figure/image file and return its base64 data URI."""
+        """Open dialog to pick a figure/image file and return its path/data URI."""
         window = webview.windows[0]
         file_path = window.create_file_dialog(
             webview.OPEN_DIALOG,
@@ -418,45 +463,10 @@ class Api:
         if isinstance(file_path, (list, tuple)):
             file_path = file_path[0]
 
-        try:
-            ext = os.path.splitext(file_path)[1].lower()
-            mime_type = "image/png"
-            if ext in ['.jpg', '.jpeg']:
-                mime_type = "image/jpeg"
-            elif ext == '.svg':
-                mime_type = "image/svg+xml"
-            elif ext in ['.pdf', '.eps']:
-                # Render first page of PDF to image using Pillow
-                try:
-                    from pdf2image import convert_from_path
-                    images = convert_from_path(file_path, first_page=1, last_page=1)
-                    if images:
-                        buffered = io.BytesIO()
-                        images[0].save(buffered, format="PNG")
-                        encoded = base64.b64encode(buffered.getvalue()).decode('utf-8')
-                        return {"success": True, "path": file_path, "data_uri": f"data:image/png;base64,{encoded}"}
-                except Exception:
-                    pass
-                # Fallback: open via PIL if supported
-                try:
-                    img = Image.open(file_path).convert("RGB")
-                    buffered = io.BytesIO()
-                    img.save(buffered, format="PNG")
-                    encoded = base64.b64encode(buffered.getvalue()).decode('utf-8')
-                    return {"success": True, "path": file_path, "data_uri": f"data:image/png;base64,{encoded}"}
-                except Exception as e:
-                    return {"success": False, "error": f"Could not parse vector/PDF figure: {e}"}
-
-            with open(file_path, "rb") as f:
-                encoded = base64.b64encode(f.read()).decode('utf-8')
-
-            return {
-                "success": True,
-                "path": file_path,
-                "data_uri": f"data:{mime_type};base64,{encoded}"
-            }
-        except Exception as e:
-            return {"success": False, "error": str(e)}
+        loaded = self.load_figure_data_uri(None, file_path)
+        if not loaded.get("success"):
+            return {"success": False, "error": f"Could not load figure: {loaded.get('error')}"}
+        return loaded
 
 
 if __name__ == '__main__':
