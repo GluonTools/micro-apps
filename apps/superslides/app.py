@@ -39,7 +39,7 @@ class Api:
             safe = "Presentation"
 
         folder = os.path.join(parent, safe)
-        project_file = os.path.join(folder, safe + ".ssproj")
+        project_file = os.path.join(folder, safe + ".gl")
 
         try:
             os.makedirs(folder, exist_ok=True)
@@ -51,7 +51,7 @@ class Api:
         return {"success": True, "path": project_file, "folder": folder}
 
     def save_project_data(self, path, content):
-        """Silently write project data (used by the autosave)."""
+        """Silently write project data (.gl text) — used by autosave."""
         try:
             with open(path, 'w', encoding='utf-8') as f:
                 f.write(content)
@@ -60,14 +60,17 @@ class Api:
             return {"success": False, "error": str(e)}
 
     def load_project_at(self, path):
-        """Load project JSON from a known path (used for the recents list)."""
+        """Load a project file from a known path (recents list, open dialog).
+        Content is returned raw; format detection (.gl vs legacy JSON)
+        happens in the JS frontend. We only sanity-check non-empty text."""
         try:
             with open(path, 'r', encoding='utf-8') as f:
                 content = f.read()
-            json.loads(content)  # validate
+            if not content.strip():
+                return {"success": False, "error": "Project file is empty."}
             return {"success": True, "path": path, "content": content}
-        except json.JSONDecodeError as e:
-            return {"success": False, "error": f"Not a valid project file: {e}"}
+        except UnicodeDecodeError:
+            return {"success": False, "error": "Not a text project file (binary?)."}
         except Exception as e:
             return {"success": False, "error": str(e)}
 
@@ -77,7 +80,7 @@ class Api:
         file_path = window.create_file_dialog(
             webview.OPEN_DIALOG,
             allow_multiple=False,
-            file_types=('Slide Project Files (*.ssproj)', 'JSON Files (*.json)', 'All Files (*.*)')
+            file_types=('Slide Project Files (*.gl)', 'Legacy Projects (*.ssproj;*.json)', 'All Files (*.*)')
         )
         if not file_path:
             return {"success": False, "error": "Cancelled"}

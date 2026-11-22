@@ -15,6 +15,11 @@
 //   properties(el, elIndex) : type-specific properties-panel HTML
 //   actions      : optional { name: fn(elIndex, payload) } callable
 //                  from inline onclick via ElementRegistry.callAction
+//
+// .gl SERIALIZATION — element properties are whitelisted in
+// core/gl/glformat.js (SCHEMAS). When adding a new element type,
+// add its schema entry there too; unregistered types throw a
+// friendly error at .gl parse time and serialize best-effort.
 // ============================================================
 
 const definitions = new Map();

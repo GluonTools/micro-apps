@@ -1,10 +1,13 @@
 // ============================================================
-// core/state.js — Application state + persistence + macros +
-// undo/redo history. No DOM manipulation here except the save indicator.
+// core/state.js — Application state + persistence (.gl format
+// with legacy-JSON fallback) + macros + undo/redo history.
+// No DOM manipulation here except the save indicator.
 // ============================================================
 
+import {serializeGl, parseGl, looksLikeGl, GL_FORMAT_VERSION} from './gl/glformat.js';
+
 export const AUTOSAVE_INTERVAL_MS = 5000;
-export const PROJECT_SCHEMA_VERSION = 1;
+export const PROJECT_SCHEMA_VERSION = GL_FORMAT_VERSION;
 export const MAX_HISTORY_ENTRIES = 100;
 
 export const DEFAULT_TEX_MACROS = `\\usepackage{amssymb}
@@ -24,6 +27,10 @@ export const state = {
     slideHeight: 1080,
     gridSize: 20,
     isDarkMode: false,
+
+    // Monotonic element-ID counter. IDs are never reused; the
+    // counter travels with the project (.gl header param `nextid`).
+    nextId: 1,
 
     elementClipboard: null, // Array of cloned element objects
     slideClipboard: null,   // Array of cloned slide objects
@@ -48,6 +55,33 @@ export const state = {
 /** Returns the pywebview API object or null in browser preview. */
 export function pyApi() {
     return (window.pywebview && window.pywebview.api) ? window.pywebview.api : null;
+}
+
+// ---------- Element IDs ----------
+
+/** Allocate the next element ID (monotonic, never reused). */
+export function allocateElementId() {
+    const id = state.nextId;
+    state.nextId += 1;
+    return id;
+}
+
+/**
+ * Backfills missing element IDs (legacy JSON projects) and lifts
+ * nextId above every ID seen. Safe to call repeatedly.
+ */
+export function ensureElementIds() {
+    let maxSeen = 0;
+    state.slides.forEach(s => (s.elements || []).forEach(el => {
+        if (Number.isInteger(el.id) && el.id > maxSeen) maxSeen = el.id;
+    }));
+    state.slides.forEach(s => (s.elements || []).forEach(el => {
+        if (!Number.isInteger(el.id)) {
+            maxSeen += 1;
+            el.id = maxSeen;
+        }
+    }));
+    if (maxSeen + 1 > state.nextId) state.nextId = maxSeen + 1;
 }
 
 export function currentSlide() {
@@ -163,6 +197,8 @@ function applyHistoryEntry(entry) {
         state.slideHeight = parsed.slideHeight || 1080;
         state.gridSize = parsed.gridSize !== undefined ? parsed.gridSize : 20;
         state.isDarkMode = !!parsed.isDarkMode;
+        state.nextId = parsed.nextId || 1;
+        ensureElementIds();
         if (typeof parsed.rawTexMacros === 'string') {
             state.rawTexMacros = parsed.rawTexMacros;
             state.projectMacros = parseTexMacros(state.rawTexMacros);
@@ -271,19 +307,35 @@ export function markDirty() {
 }
 
 export function currentSnapshot() {
+    // Internal-only representation (never user-facing): stays JSON.
     return JSON.stringify({
         slideWidth: state.slideWidth,
         slideHeight: state.slideHeight,
         gridSize: state.gridSize,
         isDarkMode: state.isDarkMode,
+        nextId: state.nextId,
         rawTexMacros: state.rawTexMacros,
         slides: state.slides,
     });
 }
 
+/** User-facing serialization: the Gluon (.gl) text format. */
 export function serializeProject() {
+    return serializeGl({
+        projectName: state.projectName,
+        slideWidth: state.slideWidth,
+        slideHeight: state.slideHeight,
+        gridSize: state.gridSize,
+        isDarkMode: state.isDarkMode,
+        nextId: state.nextId,
+        slides: state.slides,
+    });
+}
+
+/** Legacy JSON serialization, kept for explicit JSON export if needed. */
+export function serializeProjectJson() {
     return JSON.stringify({
-        version: PROJECT_SCHEMA_VERSION,
+        version: 1,
         name: state.projectName,
         slideWidth: state.slideWidth,
         slideHeight: state.slideHeight,
@@ -295,17 +347,26 @@ export function serializeProject() {
 
 /**
  * Loads project data into state (data only — call applyUiFromState()
- * afterwards to sync the DOM). Throws on invalid content.
+ * afterwards to sync the DOM). Accepts both .gl and legacy JSON.
+ * Throws on invalid content.
  */
 export function deserializeProject(content) {
-    const data = JSON.parse(content);
-    if (!Array.isArray(data.slides)) throw new Error("Missing 'slides' array");
+    let data;
+    if (looksLikeGl(content)) {
+        data = parseGl(content);
+    } else {
+        data = JSON.parse(content); // legacy .ssproj JSON
+        if (!Array.isArray(data.slides)) throw new Error("Missing 'slides' array");
+        data.nextId = 1;
+    }
     state.slides = data.slides;
-    state.slideWidth = data.slideWidth || 1920;
-    state.slideHeight = data.slideHeight || 1080;
-    state.gridSize = data.gridSize !== undefined ? data.gridSize : 20;
+    state.slideWidth = Number.isFinite(Number(data.slideWidth)) ? Number(data.slideWidth) : 1920;
+    state.slideHeight = Number.isFinite(Number(data.slideHeight)) ? Number(data.slideHeight) : 1080;
+    state.gridSize = data.gridSize !== undefined && data.gridSize !== null ? Number(data.gridSize) : 20;
     state.isDarkMode = !!data.isDarkMode;
-    state.projectName = data.name || 'Untitled Project';
+    state.projectName = data.name || data.projectName || 'Untitled Project';
+    state.nextId = data.nextId || 1;
+    ensureElementIds();
     state.currentSlideIndex = 0;
     state.selectedSlideIndices = state.slides.length > 0 ? [0] : [];
     state.selectedElementIndex = null;

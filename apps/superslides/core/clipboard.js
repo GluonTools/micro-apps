@@ -14,6 +14,8 @@ import {
     setSelectedSlideIndices,
     undo,
     redo,
+    allocateElementId,
+    ensureElementIds,
 } from './state.js';
 import {
     renderEditor,
@@ -63,7 +65,7 @@ function copySelectionToClipboard() {
         if (copiedEls.length > 0) {
             state.elementClipboard = copiedEls;
             state.slideClipboard = null;
-            return { kind: 'elements', count: copiedEls.length };
+            return {kind: 'elements', count: copiedEls.length};
         }
         return null;
     }
@@ -77,7 +79,7 @@ function copySelectionToClipboard() {
         if (copiedSlides.length > 0) {
             state.slideClipboard = copiedSlides;
             state.elementClipboard = null;
-            return { kind: 'slides', count: copiedSlides.length };
+            return {kind: 'slides', count: copiedSlides.length};
         }
     }
 
@@ -190,6 +192,9 @@ export function initKeyboardShortcuts() {
                 const pastedIndices = [];
                 state.elementClipboard.forEach(templateEl => {
                     const newEl = JSON.parse(JSON.stringify(templateEl));
+                    // Paste mints a fresh ID: copy keeps the original's identity,
+                    // paste creates a distinct element so IDs stay unique.
+                    newEl.id = allocateElementId();
                     newEl.x += PASTE_OFFSET_PX;
                     newEl.y += PASTE_OFFSET_PX;
                     slide.elements.push(newEl);
@@ -213,6 +218,12 @@ export function initKeyboardShortcuts() {
                     const newSlide = JSON.parse(JSON.stringify(templateSlide));
                     newSlide.id = maxId;
                     newSlide.title = `${templateSlide.title || 'Slide'} (Copy)`;
+                    // Pasted slides carry their elements with their original
+                    // IDs; those are remapped below to stay unique.
+                    newSlide.elements = (newSlide.elements || []).map(el => ({
+                        ...el,
+                        id: allocateElementId(),
+                    }));
                     const targetIdx = insertAfter + 1 + offset;
                     state.slides.splice(targetIdx, 0, newSlide);
                     pastedSlideIndices.push(targetIdx);

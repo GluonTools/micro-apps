@@ -13,6 +13,7 @@ import {
     setSelectedElementIndices,
     getSelectedSlideIndices,
     setSelectedSlideIndices,
+    allocateElementId,
 } from '../core/state.js';
 import { ElementRegistry } from '../core/registry.js';
 import {
@@ -60,6 +61,7 @@ export function addElement(type) {
     const stagger = slide.elements.length * 30;
     const el = {
         ...def.defaults({}),
+        id: allocateElementId(), // stable, monotonic, never reused
         x: 200 + stagger,
         y: 200 + stagger,
     };
@@ -583,7 +585,7 @@ function attachSlideDragReorder(container, idx, thumbList) {
                 isDragging = true;
 
                 let currentSel = getSelectedSlideIndices();
-                if (!multiToggle && !currentSel.includes(idx)) {
+                if (multiToggle && !currentSel.includes(idx)) {
                     state.currentSlideIndex = idx;
                     setSelectedSlideIndices([idx]);
                     setSelectedElementIndices([], null);

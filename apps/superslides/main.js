@@ -154,8 +154,11 @@ async function loadProjectMacrosFromDisk() {
 
 async function openProjectByPath(path, content) {
     try {
-        if (!content) {
+        if (typeof content !== 'string' || !content.trim()) {
             const api = pyApi();
+            if (!api || !api.load_project_at) {
+                throw new Error('Project file loader is unavailable.');
+            }
             const res = await api.load_project_at(path);
             if (!res || !res.success) {
                 alert(`Could not open project: ${res ? res.error : 'Unknown error'}`);
@@ -165,7 +168,8 @@ async function openProjectByPath(path, content) {
         }
         deserializeProject(content);
         state.projectPath = path;
-        state.projectFolder = path.replace(/[/\\][^/\\]+$/, '');
+        const lastSep = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+        state.projectFolder = lastSep > 0 ? path.slice(0, lastSep) : null;
 
         document.body.classList.toggle('dark-mode', state.isDarkMode);
         applyThemeToggle();
@@ -182,6 +186,7 @@ async function openProjectByPath(path, content) {
         showView('editor-view');
         renderEditor();
     } catch (e) {
+        console.error('openProjectByPath error:', e);
         alert(`Could not open project: ${e.message}`);
     }
 }
