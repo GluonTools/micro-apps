@@ -1,0 +1,11 @@
+# Automatall catalog entry. Package name, version, Python deps and the command
+# come from pyproject.toml; this file holds what the manager shows and checks.
+name: "PDF Sanitizer"
+description: "Remove hidden text/metadata by converting through images"
+category: media
+tags: [pdf]
+system_dependencies:
+  - pygobject-build
+  - gtk3
+  - poppler
+  - imagemagick

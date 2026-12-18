@@ -10,8 +10,7 @@ from pathlib import Path
 # Import actual logic from the app
 import sys
 
-sys.path.insert(0, str(Path(__file__).parent.parent.resolve()))
-from logic import (
+from pdf_compressor.logic import (
     validate_input_path,
     validate_output_path,
     generate_default_output_name,

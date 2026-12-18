@@ -10,13 +10,14 @@ from pathlib import Path
 # Import actual logic
 import sys
 
-sys.path.insert(0, str(Path(__file__).parent.parent.resolve()))
-from logic import (
+from app_template.logic import (
     validate_app_name,
     validate_category,
     parse_tags,
     validate_icon_url,
-    generate_config_yaml,
+    generate_app_yaml,
+    generate_pyproject,
+    find_apps_dir,
     create_app_structure,
 )
 
@@ -119,14 +120,28 @@ class TestAppGeneratorLogic(unittest.TestCase):
 
     # ========== CONFIG GENERATION ==========
 
-    def test_generate_config_yaml(self):
-        yaml_content = generate_config_yaml("pdf_compressor", "an app", "media", ["pdf", "compression"])
+    def test_generate_app_yaml(self):
+        yaml_content = generate_app_yaml("pdf_compressor", "an app", "media", ["pdf", "compression"])
 
-        self.assertIn('name:', yaml_content)
-        self.assertIn('category: "media"', yaml_content)
-        self.assertIn("tags:", yaml_content)
-        self.assertIn("'pdf'", yaml_content)
-        self.assertIn("'compression'", yaml_content)
+        self.assertIn('name: "Pdf Compressor"', yaml_content)
+        self.assertIn("category: media", yaml_content)
+        self.assertIn("tags: [pdf, compression]", yaml_content)
+        self.assertIn("- gtk3", yaml_content)
+
+    def test_generate_pyproject(self):
+        content = generate_pyproject("pdf_compressor", 'say "hi"')
+
+        self.assertIn('name = "automatall-pdf-compressor"', content)
+        self.assertIn('pdf-compressor = "pdf_compressor.app:main"', content)
+        self.assertIn('packages = ["src/pdf_compressor"]', content)
+        self.assertIn('description = "say \\"hi\\""', content)
+
+    def test_find_apps_dir_from_env(self):
+        os.environ["AUTOMATALL_APPS_DIR"] = self.test_dir
+        try:
+            self.assertEqual(find_apps_dir(), Path(self.test_dir))
+        finally:
+            del os.environ["AUTOMATALL_APPS_DIR"]
 
     # ========== STRUCTURE CREATION ==========
 
@@ -134,25 +149,24 @@ class TestAppGeneratorLogic(unittest.TestCase):
         success, msg, path = create_app_structure(
             self.test_dir,
             "test_app",
+            "A test app",
             "tools",
             ["test"],
             None
         )
 
-        self.assertTrue(success)
-        self.assertTrue(os.path.exists(path))
-        self.assertTrue(os.path.exists(os.path.join(path, "config.yaml")))
-        self.assertTrue(os.path.exists(os.path.join(path, "logic.py")))
-        self.assertTrue(os.path.exists(os.path.join(path, "app.py")))
-        self.assertTrue(os.path.exists(os.path.join(path, "icon.png")))
-        self.assertTrue(os.path.exists(os.path.join(path, "tests/")))
+        self.assertTrue(success, msg)
+        for relative in ["app.yaml", "pyproject.toml", "icon.png", "tests/test_test_app.py",
+                         "src/test_app/__init__.py", "src/test_app/app.py", "src/test_app/logic.py"]:
+            self.assertTrue(os.path.exists(os.path.join(path, relative)), relative)
+        self.assertIn("def main():", Path(path, "src/test_app/app.py").read_text())
 
     def test_create_app_already_exists(self):
         # Create first
-        create_app_structure(self.test_dir, "duplicate", "tools", [], None)
+        create_app_structure(self.test_dir, "duplicate", "desc", "tools", [], None)
 
         # Try to create again
-        success, msg, _ = create_app_structure(self.test_dir, "duplicate", "tools", [], None)
+        success, msg, _ = create_app_structure(self.test_dir, "duplicate", "desc", "tools", [], None)
         self.assertFalse(success)
         self.assertIn("already exists", msg)
 

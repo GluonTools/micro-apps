@@ -1,0 +1,10 @@
+# Automatall catalog entry. Package name, version, Python deps and the command
+# come from pyproject.toml; this file holds what the manager shows and checks.
+name: "PDF Compressor"
+description: "Compress PDF files using Ghostscript"
+category: media
+tags: [pdf, compression]
+system_dependencies:
+  - pygobject-build
+  - gtk3
+  - ghostscript

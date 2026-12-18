@@ -1,0 +1,10 @@
+# Automatall catalog entry. Package name, version, Python deps and the command
+# come from pyproject.toml; this file holds what the manager shows and checks.
+name: "PDF Concatenator"
+description: "Concatenates several pdf in one"
+category: media
+tags: [pdf, concatenate]
+system_dependencies:
+  - pygobject-build
+  - gtk3
+  - ghostscript
