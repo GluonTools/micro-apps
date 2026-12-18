@@ -4,6 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
     "pillow>=13.0.0",
+    "pygobject>=3.58.1",
     "pyyaml",
 ]
 
