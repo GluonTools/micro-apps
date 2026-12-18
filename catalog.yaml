@@ -1,0 +1,12 @@
+# Automatall catalog.
+#
+# Every apps/<id>/ folder with an app.yaml is in the catalog automatically.
+# List here the apps that live in their own git repositories; each needs an
+# app.yaml and a pyproject.toml in the folder `path` points to.
+#
+# external:
+#   - id: my_tool
+#     repo: https://github.com/<you>/my-tool.git
+#     ref: main        # optional: branch, tag or commit
+#     path: .          # optional: folder inside the repo
+external: []
