@@ -4,6 +4,7 @@ name: "PDF Sanitizer"
 description: "Remove hidden text/metadata by converting through images"
 category: media
 tags: [pdf]
+icon: icon.svg
 system_dependencies:
   - pygobject-build
   - gtk3

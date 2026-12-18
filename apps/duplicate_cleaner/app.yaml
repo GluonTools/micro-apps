@@ -4,6 +4,7 @@ name: "Duplicate Cleaner"
 description: "Finds duplicate files in a folder and cleans the extra ones."
 category: files
 tags: [files]
+icon: icon.svg
 system_dependencies:
   - pygobject-build
   - gtk4

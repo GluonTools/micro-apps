@@ -111,16 +111,54 @@ class App:
         return None
 
     def revision(self) -> str | None:
-        """Git tree id of the app folder: changes exactly when its committed files change."""
+        """What an install of this app would contain: changes exactly when its files change.
+
+        A committed, unchanged folder gives git's tree id for it. A folder with
+        uncommitted or new files (a local checkout being worked on, an app not
+        committed yet) gives a hash of the files themselves, since that is what
+        `uv tool install <folder>` installs. Files git ignores (.venv, caches)
+        do not count.
+        """
         try:
-            top = subprocess.run(["git", "-C", str(self.path), "rev-parse", "--show-toplevel"],
-                                 capture_output=True, text=True, check=True).stdout.strip()
-            rel = os.path.relpath(self.path.resolve(), Path(top).resolve())
-            spec = "HEAD:" if rel == "." else f"HEAD:{Path(rel).as_posix()}"
-            return subprocess.run(["git", "-C", top, "rev-parse", spec],
-                                  capture_output=True, text=True, check=True).stdout.strip()
+            top = _git(self.path, "rev-parse", "--show-toplevel")
+        except (OSError, subprocess.CalledProcessError):
+            return _files_hash(self.path, _walk_files(self.path))
+        rel = Path(os.path.relpath(self.path.resolve(), Path(top).resolve())).as_posix()
+        try:
+            if not _git(Path(top), "status", "--porcelain", "--untracked-files=all", "--", rel):
+                return _git(Path(top), "rev-parse", "HEAD:" if rel == "." else f"HEAD:{rel}")
+        except subprocess.CalledProcessError:
+            pass  # not in HEAD yet
+        try:
+            listed = _git(self.path, "ls-files", "--cached", "--others", "--exclude-standard", "-z", ".", strip=False)
         except (OSError, subprocess.CalledProcessError):
             return None
+        names = sorted({n for n in listed.split("\0") if n and (self.path / n).is_file()})
+        return _files_hash(self.path, names)
+
+
+def _git(folder: Path, *args: str, strip: bool = True) -> str:
+    out = subprocess.run(["git", "-C", str(folder), *args], capture_output=True, text=True, check=True).stdout
+    return out.strip() if strip else out
+
+
+_SKIP_DIRS = {".git", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", "build", "dist"}
+
+
+def _walk_files(folder: Path) -> list[str]:
+    names = []
+    for root, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if d not in _SKIP_DIRS and not d.endswith(".egg-info")]
+        names += [os.path.relpath(os.path.join(root, f), folder) for f in files if not f.endswith(".pyc")]
+    return sorted(Path(n).as_posix() for n in names)
+
+
+def _files_hash(folder: Path, names: list[str]) -> str:
+    digest = hashlib.sha1()
+    for name in names:
+        digest.update(name.encode() + b"\0")
+        digest.update(hashlib.sha1((folder / name).read_bytes()).digest())
+    return "files:" + digest.hexdigest()
 
 
 def load_app(folder: Path, source: Source, presets: dict, app_id: str | None = None) -> App:

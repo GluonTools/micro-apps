@@ -4,6 +4,7 @@ name: "Symlink Creator"
 description: "Create symbolic links with drag-and-drop"
 category: files
 tags: [link, symlink, files, folders]
+icon: icon.svg
 system_dependencies:
   - pygobject-build
   - gtk3

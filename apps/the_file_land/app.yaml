@@ -4,5 +4,6 @@ name: "The File Land"
 description: "File explorer using maps"
 category: files
 tags: [files]
+icon: icon.svg
 system_dependencies:
   - xcb-cursor

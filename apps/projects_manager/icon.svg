@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>Projects Manager</title>
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#3584e4"/><stop offset="1" stop-color="#1c71d8"/></linearGradient></defs>
+  <rect x="4" y="8" width="120" height="118" rx="28" fill="#000" opacity=".18"/>
+  <rect x="4" y="4" width="120" height="118" rx="28" fill="url(#bg)"/>
+  <rect x="4" y="4" width="120" height="118" rx="28" fill="none" stroke="#fff" stroke-opacity=".15" stroke-width="2"/>
+  <g>
+        <path d="M22 40 q0 -8 8 -8 h22 l8 8 h38 q8 0 8 8 v42 q0 8 -8 8 h-68 q-8 0 -8 -8 z" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <path d="M40 62 l6 6 10 -12 M64 64 h24 M40 82 h48" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>

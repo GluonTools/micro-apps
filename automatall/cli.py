@@ -6,9 +6,8 @@ import shlex
 import shutil
 import subprocess
 import sys
-from pathlib import Path
 
-from . import __version__, desktop
+from . import __version__, desktop, selfupdate
 from .catalog import App, CatalogError, Source, default_source
 from .environment import unsnap
 from .manager import Manager, ManagerError
@@ -139,12 +138,18 @@ def cmd_update(manager: Manager, args) -> int:
             installed = manager.installed_version(app, tools)
             change = f"{installed} -> {app.version}" if installed != app.version else "changed since installed"
             print(f"{app.id}: update available ({change})")
-        if not outdated:
+        mine = manager.self_update()
+        if mine:
+            print(f"automatall (this manager): update available ({mine.change})")
+        if not outdated and not mine:
             print("Everything is up to date.")
         return 0
     apps = [manager.catalog.get(a) for a in args.apps] if args.apps else None
-    updated = manager.update(apps, force=args.force)
-    print("Updated: " + ", ".join(a.id for a in updated) if updated else "Everything is up to date.")
+    updated = [a.id for a in manager.update(apps, force=args.force)]
+    if apps is None and manager.self_update():   # `automatall update` with no apps named: the manager too
+        manager.update_self()
+        updated.append("automatall (this manager)")
+    print("Updated: " + ", ".join(updated) if updated else "Everything is up to date.")
     return 0
 
 
@@ -162,12 +167,14 @@ def cmd_menu_entry(manager: Manager, args) -> int:
     if not desktop.supported():
         print("App-menu entries are only written on Linux.", file=sys.stderr)
         return 1
-    executable = shutil.which("automatall-gui")
-    if not executable:
+    if args.remove:
+        selfupdate.remove_menu_entry()
+        print("Removed the manager from the app menu; it will not be added back.")
+        return 0
+    entry = selfupdate.write_menu_entry()
+    if not entry:
         print("automatall-gui is not on PATH; install the manager with `uv tool install` first.", file=sys.stderr)
         return 1
-    entry = desktop.write_entry("manager", "Automatall", "Install and launch your small apps",
-                                Path(executable), icon="system-software-install", category="tools")
     print(f"Added to the app menu: {entry}")
     return 0
 
@@ -220,7 +227,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("gui", help="open the graphical manager")
     p.set_defaults(func=cmd_gui)
 
-    p = sub.add_parser("menu-entry", help="add the graphical manager to the system app menu")
+    p = sub.add_parser("menu-entry", help="add the graphical manager to the system app menu "
+                                          "(done for you the first time an installed manager runs)")
+    p.add_argument("--remove", action="store_true", help="take it out of the menu, for good")
     p.set_defaults(func=cmd_menu_entry)
     return parser
 
@@ -228,6 +237,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     unsnap()
     args = build_parser().parse_args(argv)
+    if args.command != "menu-entry":
+        selfupdate.ensure_menu_entry()
     source = Source.parse(args.catalog) if args.catalog else default_source()
     manager = Manager(source)
     try:

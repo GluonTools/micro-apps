@@ -4,6 +4,7 @@ name: "PDF Compressor"
 description: "Compress PDF files using Ghostscript"
 category: media
 tags: [pdf, compression]
+icon: icon.svg
 system_dependencies:
   - pygobject-build
   - gtk3

@@ -1,5 +1,6 @@
 """Tests for the automatall manager. Run: uv run python -m unittest discover -s tests"""
 import os
+import shutil
 import subprocess
 import tempfile
 import textwrap
@@ -7,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from automatall import desktop, sysdeps
+from automatall import desktop, selfupdate, sysdeps
 from automatall.catalog import Catalog, Source, load_app
 from automatall.environment import unsnap
 from automatall.manager import Manager
@@ -177,6 +178,35 @@ class TestManager(TempDirTestCase):
         manager = self.make_manager("automatall-demo v1.2.0\n- demo\nruff v0.5.0 [required: ruff]\n- ruff\n")
         self.assertEqual(manager.installed_tools(), {"automatall-demo": "1.2.0", "ruff": "0.5.0"})
 
+    def test_revision_of_uncommitted_files(self):
+        """An app not committed yet (or with local changes) is not 'outdated' forever."""
+        import subprocess
+        from automatall.catalog import Catalog, Source
+        root = Path(self.tmp) / "repo"
+        app_dir = root / "apps" / "fresh"
+        (app_dir / "src" / "fresh").mkdir(parents=True)
+        (app_dir / "app.yaml").write_text("name: Fresh\n")
+        (app_dir / "pyproject.toml").write_text('[project]\nname = "automatall-fresh"\nversion = "0.1"\n')
+        (app_dir / "src" / "fresh" / "app.py").write_text("def main(): pass\n")
+        (root / ".gitignore").write_text(".venv/\n")
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        app = Catalog.load(Source(str(root)), log=lambda _: None).apps["fresh"]
+        first = app.revision()
+        self.assertTrue(first.startswith("files:"))
+        self.assertEqual(app.revision(), first)                       # stable
+        (app_dir / ".venv").mkdir()
+        (app_dir / ".venv" / "junk").write_text("x")
+        self.assertEqual(app.revision(), first)                       # ignored files do not count
+        (app_dir / "src" / "fresh" / "app.py").write_text("def main(): return 1\n")
+        self.assertNotEqual(app.revision(), first)                    # a change does
+        git = ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run(git + ["add", "-A"], check=True)
+        subprocess.run(git + ["commit", "-qm", "add"], check=True)
+        committed = app.revision()
+        self.assertFalse(committed.startswith("files:"))              # committed: git's tree id
+        tree = subprocess.run(git + ["rev-parse", "HEAD:apps/fresh"], capture_output=True, text=True).stdout.strip()
+        self.assertEqual(committed, tree)
+
     def test_outdated_compares_version_and_revision(self):
         app = load_app(write_app(self.tmp / "apps" / "demo", "name: Demo\n", version="1.0.0"),
                        Source(str(self.tmp)), {})
@@ -191,6 +221,86 @@ class TestManager(TempDirTestCase):
         manager._save_state({"demo": {"revision": "abc", "editable": True}})
         with mock.patch.object(type(app), "revision", return_value="def"):
             self.assertEqual(manager.outdated(), [])  # editable installs track the working tree
+
+
+class TestSelfUpdate(TempDirTestCase):
+    """The manager noticing a newer copy of itself in the catalog, and its menu entry."""
+
+    def make_catalog(self, version: str = "0.2.0") -> Path:
+        root = self.tmp / "catalog"
+        (root / "automatall").mkdir(parents=True)
+        (root / "pyproject.toml").write_text(f'[project]\nname = "automatall"\nversion = "{version}"\n')
+        (root / "automatall" / "__init__.py").write_text("x = 1\n")
+        (root / "automatall" / "icon.svg").write_text("<svg/>")
+        return root
+
+    def install_copy(self, root: Path) -> Path:
+        installed = self.tmp / "venv" / "lib" / "python3.13" / "site-packages" / "automatall"
+        shutil.copytree(root / "automatall", installed)
+        (installed / "__pycache__").mkdir(exist_ok=True)
+        (installed / "__pycache__" / "x.cpython-313.pyc").write_bytes(b"compiled")
+        return installed
+
+    def test_same_files_and_version_is_up_to_date(self):
+        root = self.make_catalog()
+        installed = self.install_copy(root)
+        self.assertIsNone(selfupdate.check(Source(str(root)), root, installed, "0.2.0"))
+
+    def test_changed_files_or_version_is_an_update(self):
+        root = self.make_catalog()
+        installed = self.install_copy(root)
+        (root / "automatall" / "__init__.py").write_text("x = 2\n")
+        mine = selfupdate.check(Source(str(root)), root, installed, "0.2.0")
+        self.assertEqual(mine.change, "changed")
+        self.assertEqual(selfupdate.check(Source(str(root)), root, installed, "0.1.0").change, "0.1.0 → 0.2.0")
+        self.assertIsNone(selfupdate.check(Source(str(root)), root, installed, "0.10.0"))  # an older catalog
+
+    def test_git_ignored_files_do_not_count(self):
+        root = self.make_catalog()
+        installed = self.install_copy(root)
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        (root / ".gitignore").write_text("scratch.txt\n")
+        (root / "automatall" / "scratch.txt").write_text("not shipped")
+        self.assertIsNone(selfupdate.check(Source(str(root)), root, installed, "0.2.0"))
+
+    def test_no_update_from_a_checkout_or_a_catalog_without_the_manager(self):
+        root = self.make_catalog()
+        self.assertIsNone(selfupdate.check(Source(str(root)), root, root / "automatall", "0.1.0"))
+        installed = self.install_copy(root)
+        (root / "pyproject.toml").write_text('[project]\nname = "something-else"\nversion = "9"\n')
+        self.assertIsNone(selfupdate.check(Source(str(root)), root, installed, "0.1.0"))
+
+    def test_this_repository_matches_an_installed_copy_of_itself(self):
+        installed = self.install_copy(REPO)
+        import automatall
+        self.assertIsNone(selfupdate.check(Source(str(REPO)), REPO, installed, automatall.__version__))
+        self.assertIsNone(selfupdate.check(Source(str(REPO)), REPO))  # run from this checkout
+
+    def test_install_spec(self):
+        self.assertEqual(selfupdate.install_spec(Source("https://github.com/o/r.git", "dev")),
+                         "git+https://github.com/o/r.git@dev")
+        self.assertEqual(selfupdate.install_spec(Source("git@github.com:o/r.git")),
+                         "git+ssh://git@github.com/o/r.git")
+        self.assertEqual(selfupdate.install_spec(Source("/home/me/Automatall")), "/home/me/Automatall")
+        self.assertEqual(selfupdate.update_command("uv", Source("/x")),
+                         ["uv", "tool", "install", "--managed-python", "--reinstall", "/x"])
+
+    def test_menu_entry_is_added_once_and_stays_removed(self):
+        if not desktop.supported():
+            self.skipTest("desktop entries are Linux-only")
+        with mock.patch.object(selfupdate, "installed_copy", return_value=True), \
+                mock.patch.object(selfupdate.shutil, "which", return_value="/opt/bin/automatall-gui"), \
+                mock.patch.object(desktop, "_refresh_menu"):
+            entry = selfupdate.ensure_menu_entry()
+            text = entry.read_text()
+            self.assertIn("Exec=/opt/bin/automatall-gui", text)
+            self.assertIn("StartupWMClass=Automatall", text)
+            icon = Path(next(l for l in text.splitlines() if l.startswith("Icon=")).split("=", 1)[1])
+            self.assertEqual(icon.read_bytes(), selfupdate.ICON.read_bytes())
+            selfupdate.remove_menu_entry()
+            self.assertIsNone(selfupdate.ensure_menu_entry())
+            self.assertFalse(entry.exists())
+            self.assertTrue(selfupdate.write_menu_entry().exists())  # `automatall menu-entry` adds it back
 
 
 if __name__ == "__main__":

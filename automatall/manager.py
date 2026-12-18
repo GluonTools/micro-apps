@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import desktop, paths
+from . import desktop, paths, selfupdate
 from .catalog import App, Catalog, Log, Source
 from .sysdeps import SystemDependency, detect_package_manager, install_command
 
@@ -201,6 +201,19 @@ class Manager:
             record = self.installed_record(app) or {}
             self.install(app, editable=bool(record.get("editable")), reinstall=True)
         return candidates
+
+    # ----- the manager itself -----
+
+    def self_update(self) -> "selfupdate.SelfUpdate | None":
+        """A newer manager in the (already loaded) catalog than the one running, or None."""
+        return selfupdate.check(self.source, self.catalog.root)
+
+    def update_self(self) -> None:
+        """Reinstall the manager from the catalog source; takes effect at its next start."""
+        if self.run(selfupdate.update_command(self._uv(), self.source)) != 0:
+            raise ManagerError("updating the manager failed (see the output above)")
+        selfupdate.ensure_menu_entry()
+        self.log("Updated the manager")
 
     # ----- launching -----
 

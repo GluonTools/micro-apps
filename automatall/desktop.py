@@ -40,7 +40,7 @@ def _exec_arg(path: Path) -> str:
 
 def write_entry(entry_id: str, name: str, comment: str, executable: Path, *,
                 icon: str = "application-x-executable", category: str = "",
-                keywords: list[str] | None = None) -> Path | None:
+                keywords: list[str] | None = None, wm_class: str | None = None) -> Path | None:
     if not supported():
         return None
     path = entry_path(entry_id)
@@ -57,6 +57,8 @@ def write_entry(entry_id: str, name: str, comment: str, executable: Path, *,
     ]
     if keywords:
         lines.append("Keywords=" + "".join(f"{_clean(k)};" for k in keywords))
+    if wm_class:
+        lines.append(f"StartupWMClass={wm_class}")
     lines.append(f"X-Automatall-Id={entry_id}")
     path.write_text("\n".join(lines) + "\n")
     _refresh_menu()
@@ -72,7 +74,7 @@ def remove_entry(entry_id: str) -> None:
 
 def install_icon(entry_id: str, icon_file: Path | None, fallback: str) -> str:
     """Copy an app's icon file to a stable place; the app's own folder may be a cache."""
-    if icon_file is None:
+    if icon_file is None or not icon_file.is_file():
         return fallback
     target = paths.data_dir() / "icons" / f"{entry_id}{icon_file.suffix}"
     target.parent.mkdir(parents=True, exist_ok=True)

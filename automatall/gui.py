@@ -18,11 +18,30 @@ try:
 except ImportError:  # Debian/Ubuntu ship Tk separately from Python
     tk = None
 
+from . import selfupdate
 from .catalog import App, CatalogError, Source, default_source
 from .environment import unsnap
 from .manager import Manager, ManagerError, with_privileges
 
 ALL = "All categories"
+
+
+LIST_ICON, DETAILS_ICON = 20, 48
+MANAGER_ICON = selfupdate.ICON
+
+
+def load_icon(path, size: int):
+    """A PhotoImage of an icon file scaled to `size` pixels high, or None if Tk cannot read it."""
+    if path is None:
+        return None
+    try:
+        if str(path).endswith(".svg"):
+            return tk.PhotoImage(file=str(path), format=f"svg -scaletoheight {size}")
+        image = tk.PhotoImage(file=str(path))
+        factor = max(1, image.height() // size)
+        return image.subsample(factor, factor) if factor > 1 else image
+    except tk.TclError:
+        return None
 
 
 class ManagerWindow:
@@ -32,8 +51,14 @@ class ManagerWindow:
         self.manager = Manager(source, log=lambda line: self.events.put(("log", line)))
         self.busy = False
         self.rows: dict[str, dict] = {}   # app id -> status snapshot from the worker
+        self.mine: selfupdate.SelfUpdate | None = None   # an update of the manager itself
 
         root.title("Automatall")
+        self.icons: dict[tuple[str, int], object] = {}
+        window_icon = load_icon(MANAGER_ICON, 64)
+        if window_icon is not None:
+            root.iconphoto(True, window_icon)
+            self.icons[("automatall", 64)] = window_icon
         root.geometry("980x700")
         root.minsize(760, 480)
         self._build()
@@ -73,6 +98,18 @@ class ManagerWindow:
         self.refresh_button = ttk.Button(bar, text="Fetch updates", command=lambda: self.reload(refresh=True))
         self.refresh_button.pack(side="left")
 
+        # The manager's own update, shown only when there is one
+        self.self_bar = ttk.Frame(outer, padding=(8, 6), style="Update.TFrame")
+        style.configure("Update.TFrame", background="#fff1d6")
+        style.configure("Update.TLabel", background="#fff1d6", foreground="#6b3d00")
+        self.self_icon = ttk.Label(self.self_bar, style="Update.TLabel")
+        self.self_icon.pack(side="left", padx=(0, 8))
+        self.self_label = ttk.Label(self.self_bar, style="Update.TLabel")
+        self.self_label.pack(side="left")
+        self.self_button = ttk.Button(self.self_bar, text="Update and Restart", command=self.update_manager)
+        self.self_button.pack(side="right")
+        self.self_bar_anchor = bar
+
         # Bottom: status line, then the log above it
         self.status = ttk.Label(outer, foreground="#555")
         self.status.pack(side="bottom", anchor="w", pady=(6, 0))
@@ -108,8 +145,12 @@ class ManagerWindow:
         panes.add(list_frame, weight=3)
 
         details = ttk.Frame(panes, padding=(12, 0, 0, 0))
-        self.d_name = ttk.Label(details, font=self.title_font)
-        self.d_name.pack(anchor="w")
+        header = ttk.Frame(details)
+        header.pack(anchor="w", fill="x")
+        self.d_icon = ttk.Label(header)
+        self.d_icon.pack(side="left", padx=(0, 10))
+        self.d_name = ttk.Label(header, font=self.title_font)
+        self.d_name.pack(side="left", anchor="w")
         self.d_desc = ttk.Label(details, wraplength=320, justify="left")
         self.d_desc.pack(anchor="w", pady=(4, 0))
         buttons = ttk.Frame(details)
@@ -174,6 +215,7 @@ class ManagerWindow:
         self.busy = busy
         self.root.configure(cursor="watch" if busy else "")
         self.refresh_button.state(["disabled"] if busy else ["!disabled"])
+        self.self_button.state(["disabled"] if busy else ["!disabled"])
         if busy:
             self.status.configure(text=label)
         self._show_details()
@@ -192,6 +234,8 @@ class ManagerWindow:
                             "outdated": app.id in outdated, "missing": missing}
         for error in catalog.errors:
             self.events.put(("log", f"warning: {error}"))
+        mine = self.manager.self_update()
+        self.events.put(("call", lambda: self._show_self_update(mine)))
         return rows
 
     def reload(self, refresh: bool) -> None:
@@ -229,7 +273,9 @@ class ManagerWindow:
                 status, tag = f"Installed v{row['installed']}", "installed"
             else:
                 status, tag = "Not installed", ""
-            self.tree.insert("", "end", iid=app_id, text=app.name, values=(app.category, status), tags=(tag,))
+            icon = self.icon(app, LIST_ICON)
+            self.tree.insert("", "end", iid=app_id, text=" " + app.name, values=(app.category, status), tags=(tag,),
+                             **({"image": icon} if icon else {}))
             shown += 1
         if selected and self.tree.exists(selected):
             self.tree.selection_set(selected)
@@ -238,6 +284,39 @@ class ManagerWindow:
         self.status.configure(text=f"{shown} of {len(self.rows)} apps shown · {installed} installed · "
                                    f"{updates} with updates · catalog: {self.manager.source}")
         self._show_details()
+
+    def _show_self_update(self, mine) -> None:
+        self.mine = mine
+        if mine is None:
+            self.self_bar.pack_forget()
+            return
+        self.self_label.configure(text=f"A new version of Automatall, this manager, is available ({mine.change}).")
+        small = self.icons.get(("automatall", LIST_ICON)) or load_icon(MANAGER_ICON, LIST_ICON)
+        if small is not None:
+            self.icons[("automatall", LIST_ICON)] = small
+            self.self_icon.configure(image=small)
+        self.self_bar.pack(fill="x", pady=(10, 0), after=self.self_bar_anchor)
+
+    def update_manager(self) -> None:
+        if not self.mine:
+            return
+
+        def work():
+            self.manager.update_self()
+            return True
+
+        def done(ok):
+            if ok:
+                selfupdate.restart_gui()
+                self.root.destroy()
+        self._in_background(work, done, "Updating Automatall…")
+
+    def icon(self, app: App, size: int):
+        """The app's icon file at `size` pixels, or None (Tk 9 reads SVG; older Tk only PNG/GIF)."""
+        key = (app.id, size)
+        if key not in self.icons:
+            self.icons[key] = load_icon(app.icon_file, size)
+        return self.icons[key]
 
     def _selected_id(self) -> str | None:
         selection = self.tree.selection()
@@ -252,6 +331,7 @@ class ManagerWindow:
         buttons = (self.b_install, self.b_launch, self.b_update, self.b_remove)
         if row is None:
             self.d_name.configure(text="Select an app")
+            self.d_icon.configure(image="")
             for label in (self.d_desc, self.d_meta, self.d_deps):
                 label.configure(text="")
             for b in buttons:
@@ -259,6 +339,7 @@ class ManagerWindow:
             return
         app: App = row["app"]
         self.d_name.configure(text=app.name)
+        self.d_icon.configure(image=self.icon(app, DETAILS_ICON) or "")
         self.d_desc.configure(text=app.description)
         meta = [f"Category: {app.category}", f"Version: {app.version}"]
         if app.tags:
@@ -368,7 +449,7 @@ def run_gui(source: Source | None = None) -> int:
               "  uv tool install --managed-python --force git+https://github.com/agussomacal/Automatall.git",
               file=sys.stderr)
         return 1
-    root = tk.Tk()
+    root = tk.Tk(className=selfupdate.WM_CLASS)
     ManagerWindow(root, source or default_source())
     root.mainloop()
     return 0
@@ -376,6 +457,7 @@ def run_gui(source: Source | None = None) -> int:
 
 def main() -> int:
     unsnap()
+    selfupdate.ensure_menu_entry()
     return run_gui()
 
 

@@ -4,6 +4,7 @@ name: "Projects Manager"
 description: "Manage active and inactive projects and allows the creation of new projects following a predefined template"
 category: science
 tags: [science, tools, productivity]
+icon: icon.svg
 system_dependencies:
   - pygobject-build
   - gtk3

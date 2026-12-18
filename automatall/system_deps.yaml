@@ -53,6 +53,11 @@ libadwaita:
   check: {typelib: Adw-1}
   packages: {apt: gir1.2-adw-1, dnf: libadwaita, pacman: libadwaita, brew: libadwaita}
 
+ffmpeg:
+  description: "FFmpeg audio and video converter"
+  check: {binary: ffmpeg}
+  packages: {apt: ffmpeg, dnf: ffmpeg-free, pacman: ffmpeg, brew: ffmpeg}
+
 ghostscript:
   description: "Ghostscript PDF processor"
   check: {binary: gs}

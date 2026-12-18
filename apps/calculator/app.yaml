@@ -4,6 +4,7 @@ name: "Calculator"
 description: "Calculator"
 category: examples
 tags: []
+icon: icon.svg
 system_dependencies:
   - pygobject-build
   - gtk3
