@@ -134,8 +134,11 @@ def cmd_update(manager: Manager, args) -> int:
     if args.check:
         manager.reload(refresh=True)
         outdated = manager.outdated()
+        tools = manager.installed_tools()
         for app in outdated:
-            print(f"{app.id}: update available ({manager.installed_version(app)} -> {app.version})")
+            installed = manager.installed_version(app, tools)
+            change = f"{installed} -> {app.version}" if installed != app.version else "changed since installed"
+            print(f"{app.id}: update available ({change})")
         if not outdated:
             print("Everything is up to date.")
         return 0
