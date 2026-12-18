@@ -8,9 +8,8 @@ from unittest.mock import patch
 # Adjust the import line below to match your actual module name.
 
 # Ensure parent dir is in path
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from DuplicateFinderLogic.logic import DuplicateFinderLogic, FileInfo
+from duplicate_cleaner.DuplicateFinderLogic.logic import DuplicateFinderLogic, FileInfo
 
 
 class TestFileInfo(unittest.TestCase):

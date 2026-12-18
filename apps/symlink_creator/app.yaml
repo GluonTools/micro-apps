@@ -1,0 +1,10 @@
+# Automatall catalog entry. Package name, version, Python deps and the command
+# come from pyproject.toml; this file holds what the manager shows and checks.
+name: "Symlink Creator"
+description: "Create symbolic links with drag-and-drop"
+category: files
+tags: [link, symlink, files, folders]
+icon: icon.svg
+system_dependencies:
+  - pygobject-build
+  - gtk3

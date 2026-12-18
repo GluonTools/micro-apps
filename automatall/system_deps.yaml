@@ -1,0 +1,80 @@
+# Shared system-dependency presets. An app's app.yaml lists them by name under
+# `system_dependencies`, or defines its own inline with the same fields.
+#
+# A dependency is satisfied when every `check` passes:
+#   binary:     an executable on PATH
+#   pkg_config: a module `pkg-config --exists` finds (development headers)
+#   typelib:    a GObject-introspection typelib, e.g. Gtk-3.0
+#   library:    a shared library ctypes can find, e.g. xcb-cursor
+# `packages` gives the package to install for each package manager; leave a
+# manager out when there is nothing to install there.
+# A preset can also be a list of other presets (see pygobject-build).
+
+git:
+  description: "Git, to fetch sources"
+  check: {binary: git}
+  packages: {apt: git, dnf: git, pacman: git, brew: git}
+
+c-compiler:
+  description: "C compiler, to build Python packages with C extensions"
+  check: {binary: cc}
+  packages: {apt: build-essential, dnf: gcc, pacman: base-devel}
+
+pkg-config:
+  description: "pkg-config, to locate libraries when building"
+  check: {binary: pkg-config}
+  packages: {apt: pkg-config, dnf: pkgconf-pkg-config, pacman: pkgconf, brew: pkgconf}
+
+girepository-dev:
+  description: "GObject-introspection headers, to build PyGObject"
+  check: {pkg_config: girepository-2.0}
+  packages: {apt: libgirepository-2.0-dev, dnf: gobject-introspection-devel, pacman: gobject-introspection, brew: gobject-introspection}
+
+cairo-dev:
+  description: "Cairo headers, to build pycairo"
+  check: {pkg_config: cairo}
+  packages: {apt: libcairo2-dev, dnf: cairo-devel, pacman: cairo, brew: cairo}
+
+# PyGObject has no wheels on PyPI: it is compiled when an app is installed.
+pygobject-build: [c-compiler, pkg-config, girepository-dev, cairo-dev]
+
+gtk3:
+  description: "GTK 3 toolkit"
+  check: {typelib: Gtk-3.0}
+  packages: {apt: gir1.2-gtk-3.0, dnf: gtk3, pacman: gtk3, brew: gtk+3}
+
+gtk4:
+  description: "GTK 4 toolkit"
+  check: {typelib: Gtk-4.0}
+  packages: {apt: gir1.2-gtk-4.0, dnf: gtk4, pacman: gtk4, brew: gtk4}
+
+libadwaita:
+  description: "Libadwaita widgets for GTK 4"
+  check: {typelib: Adw-1}
+  packages: {apt: gir1.2-adw-1, dnf: libadwaita, pacman: libadwaita, brew: libadwaita}
+
+ffmpeg:
+  description: "FFmpeg audio and video converter"
+  check: {binary: ffmpeg}
+  packages: {apt: ffmpeg, dnf: ffmpeg-free, pacman: ffmpeg, brew: ffmpeg}
+
+ghostscript:
+  description: "Ghostscript PDF processor"
+  check: {binary: gs}
+  packages: {apt: ghostscript, dnf: ghostscript, pacman: ghostscript, brew: ghostscript}
+
+poppler:
+  description: "Poppler PDF tools (pdftoppm)"
+  check: {binary: pdftoppm}
+  packages: {apt: poppler-utils, dnf: poppler-utils, pacman: poppler, brew: poppler}
+
+imagemagick:
+  description: "ImageMagick image converter"
+  check: {binary: convert}
+  packages: {apt: imagemagick, dnf: ImageMagick, pacman: imagemagick, brew: imagemagick}
+
+xcb-cursor:
+  description: "xcb-cursor, needed by Qt 6 on X11 sessions"
+  optional: true
+  check: {library: xcb-cursor}
+  packages: {apt: libxcb-cursor0, dnf: xcb-util-cursor, pacman: xcb-util-cursor}

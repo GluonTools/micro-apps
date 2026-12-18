@@ -6,8 +6,7 @@ from pathlib import Path
 import sys
 
 # Adjust path to import logic
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from logic import PDFConcatenatorLogic
+from pdf_concatenator.logic import PDFConcatenatorLogic
 
 
 class TestPDFConcatenatorLogic(unittest.TestCase):

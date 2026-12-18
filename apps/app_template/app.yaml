@@ -1,0 +1,10 @@
+# Automatall catalog entry. Package name, version, Python deps and the command
+# come from pyproject.toml; this file holds what the manager shows and checks.
+name: "App Generator"
+description: "Generate template for new modular apps"
+category: tools
+tags: [generator, template, dev-tools]
+icon: icon.svg
+system_dependencies:
+  - pygobject-build
+  - gtk3

@@ -1,0 +1,9 @@
+# Automatall catalog entry. Package name, version, Python deps and the command
+# come from pyproject.toml; this file holds what the manager shows and checks.
+name: "The File Land"
+description: "File explorer using maps"
+category: files
+tags: [files]
+icon: icon.svg
+system_dependencies:
+  - xcb-cursor

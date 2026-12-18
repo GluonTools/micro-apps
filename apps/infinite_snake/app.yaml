@@ -1,0 +1,10 @@
+# Automatall catalog entry. Package name, version, Python deps and the command
+# come from pyproject.toml; this file holds what the manager shows and checks.
+name: "Infinite Snake"
+description: "Game for infinite snake colission."
+category: game
+tags: [game]
+icon: icon.svg
+# pygame 2.6 has no wheels for newer Pythons; this keeps it from being compiled
+python: "3.13"
+system_dependencies: []

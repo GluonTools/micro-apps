@@ -10,8 +10,7 @@ from pathlib import Path
 # Import the ACTUAL logic module from app.py
 import sys
 
-sys.path.insert(0, str(Path(__file__).parent.parent.resolve()))
-from logic import (
+from symlink_creator.logic import (
     extract_paths_from_selection,
     auto_fill_link_name,
     validate_paths,

@@ -9,15 +9,15 @@ from pathlib import Path
 import sys
 import json
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from logic import ProjectsManagerLogic
+from projects_manager.logic import ProjectsManagerLogic
 
 
 class TestProjectsManagerLogic(unittest.TestCase):
 
     def setUp(self):
         self.temp_dir = tempfile.mkdtemp()
-        self.logic = ProjectsManagerLogic()
+        # Keep settings out of the user's real config dir
+        self.logic = ProjectsManagerLogic(settings_file=os.path.join(self.temp_dir, "settings.yaml"))
         self.logic.default_folder = Path(self.temp_dir)
 
     def tearDown(self):
