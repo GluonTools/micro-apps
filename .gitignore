@@ -9,3 +9,4 @@ dist/
 
 # Apps are installed as tools (`uv tool install`), which does not read lockfiles.
 uv.lock
+/DEVICES/
