@@ -234,6 +234,11 @@ class ManagerWindow:
                             "outdated": app.id in outdated, "missing": missing}
         for error in catalog.errors:
             self.events.put(("log", f"warning: {error}"))
+        try:     # a new machine, or a cleared ~/.local/share: put the menu entries and icons back
+            for app in self.manager.repair_launchers(tools):
+                self.events.put(("log", f"Put {app.name} back in the app menu"))
+        except Exception as error:
+            self.events.put(("log", f"warning: could not check the app-menu entries: {error}"))
         mine = self.manager.self_update()
         self.events.put(("call", lambda: self._show_self_update(mine)))
         return rows

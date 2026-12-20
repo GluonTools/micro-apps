@@ -167,6 +167,15 @@ class TestDesktopEntry(TempDirTestCase):
         desktop.remove_entry("demo")
         self.assertFalse(path.exists())
 
+    def test_command_lines_and_unchanged_entries(self):
+        if not desktop.supported():
+            self.skipTest("desktop entries are Linux-only")
+        with mock.patch.object(desktop, "_refresh_menu") as refresh:
+            path = desktop.write_entry("demo", "Demo", "", ["/usr/bin/uv", "run", "/my code/main.py"])
+            self.assertIn('Exec=/usr/bin/uv run "/my code/main.py"', path.read_text())
+            desktop.write_entry("demo", "Demo", "", ["/usr/bin/uv", "run", "/my code/main.py"])
+            self.assertEqual(refresh.call_count, 1)            # the same entry again: nothing written
+
 
 class TestManager(TempDirTestCase):
     def make_manager(self, uv_list: str) -> Manager:
@@ -221,6 +230,50 @@ class TestManager(TempDirTestCase):
         manager._save_state({"demo": {"revision": "abc", "editable": True}})
         with mock.patch.object(type(app), "revision", return_value="def"):
             self.assertEqual(manager.outdated(), [])  # editable installs track the working tree
+
+
+class TestLauncherRepair(TempDirTestCase):
+    """Menu entries and icons put back when the manager starts (new machine, cleared ~/.local/share)."""
+
+    def setUp(self):
+        super().setUp()
+        if not desktop.supported():
+            self.skipTest("desktop entries are Linux-only")
+        patcher = mock.patch.object(desktop, "_refresh_menu")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        folder = write_app(self.tmp / "apps" / "demo", "name: Demo\nicon: icon.svg\n")
+        (folder / "icon.svg").write_text("<svg/>")
+        self.app = load_app(folder, Source(str(self.tmp)), {})
+        (self.tmp / "bin").mkdir()
+        (self.tmp / "bin" / "demo").write_text("#!/bin/sh\n")
+        self.manager = Manager(Source(str(self.tmp)), log=lambda _: None)
+        self.manager._uv_output = lambda *args: str(self.tmp / "bin")
+        self.manager._catalog = Catalog(self.manager.source, self.tmp, {"demo": self.app}, [])
+
+    def repair(self, installed=True):
+        return [a.id for a in self.manager.repair_launchers({"automatall-demo": "1.0.0"} if installed else {})]
+
+    def test_missing_or_outdated_entries_are_put_back(self):
+        entry = desktop.entry_path("demo")
+        self.assertEqual(self.repair(), ["demo"])                       # a new machine
+        self.assertIn(f"Exec={self.tmp / 'bin' / 'demo'}", entry.read_text())
+        icon = Path(next(l for l in entry.read_text().splitlines() if l.startswith("Icon=")).split("=", 1)[1])
+        self.assertEqual(icon.read_text(), "<svg/>")
+        self.assertEqual(self.repair(), [])                             # all there: nothing to do
+        entry.unlink()
+        self.assertEqual(self.repair(), ["demo"])
+        icon.unlink()
+        self.assertEqual(self.repair(), ["demo"])
+        (self.app.path / "icon.svg").write_text("<svg>new</svg>")       # the catalog brought a new icon
+        self.assertEqual(self.repair(), ["demo"])
+        self.assertEqual(icon.read_text(), "<svg>new</svg>")
+
+    def test_apps_not_installed_get_no_entry(self):
+        self.assertEqual(self.repair(installed=False), [])
+        (self.tmp / "bin" / "demo").unlink()                            # uv lists it, but its command is gone
+        self.assertEqual(self.repair(), [])
+        self.assertFalse(desktop.entry_path("demo").exists())
 
 
 class TestSelfUpdate(TempDirTestCase):
@@ -284,6 +337,26 @@ class TestSelfUpdate(TempDirTestCase):
         self.assertEqual(selfupdate.install_spec(Source("/home/me/Automatall")), "/home/me/Automatall")
         self.assertEqual(selfupdate.update_command("uv", Source("/x")),
                          ["uv", "tool", "install", "--managed-python", "--reinstall", "/x"])
+
+    def test_menu_entry_from_a_checkout(self):
+        checkout = self.tmp / "Automatall"
+        (checkout / "automatall").mkdir(parents=True)
+        (checkout / "main.py").write_text("")
+        venv_bin, tools_bin, uv_bin = checkout / ".venv" / "bin", self.tmp / "tools", self.tmp / "uv"
+        for folder, name in ((venv_bin, "automatall-gui"), (uv_bin, "uv")):
+            folder.mkdir(parents=True)
+            (folder / name).write_text("#!/bin/sh\n")
+            (folder / name).chmod(0o755)
+        path = os.pathsep.join(map(str, (venv_bin, tools_bin, uv_bin)))
+        with mock.patch.dict(os.environ, {"PATH": path}):
+            # not installed: the checkout through uv (not its .venv, which `uv sync` may replace)
+            self.assertEqual(selfupdate.manager_command(checkout / "automatall"),
+                             [str(uv_bin / "uv"), "run", "--project", str(checkout), str(checkout / "main.py")])
+            tools_bin.mkdir()
+            (tools_bin / "automatall-gui").write_text("#!/bin/sh\n")
+            (tools_bin / "automatall-gui").chmod(0o755)
+            self.assertEqual(selfupdate.manager_command(checkout / "automatall"),   # installed: that copy
+                             [str(tools_bin / "automatall-gui")])
 
     def test_menu_entry_is_added_once_and_stays_removed(self):
         if not desktop.supported():

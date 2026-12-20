@@ -150,13 +150,34 @@ class Manager:
         self._write_launcher(app)
         self.log(f"Installed {app.name} {app.version}")
 
-    def _write_launcher(self, app: App) -> None:
+    def _write_launcher(self, app: App, bin_dir: Path | None = None, quiet: bool = False) -> bool:
+        """Write the app's menu entry and icon; True if they were missing or out of date."""
         if not (app.command and desktop.supported()):
-            return
+            return False
+        before = desktop.snapshot(app.id)
         icon = desktop.install_icon(app.id, app.icon_file, app.icon or "application-x-executable")
-        entry = desktop.write_entry(app.id, app.name, app.description, self.bin_dir() / app.command,
+        entry = desktop.write_entry(app.id, app.name, app.description, (bin_dir or self.bin_dir()) / app.command,
                                     icon=icon, category=app.category, keywords=app.tags)
-        self.log(f"Added to the app menu: {entry}")
+        changed = desktop.snapshot(app.id) != before
+        if not quiet or changed:
+            self.log(f"Added to the app menu: {entry}")
+        return changed
+
+    def repair_launchers(self, tools: dict[str, str] | None = None) -> list[App]:
+        """Recreate the menu entries and icons of installed apps that are missing or out of date.
+
+        On a new machine, after clearing ~/.local/share, or when an app's icon
+        changed in the catalog: the manager puts them back when it starts.
+        """
+        if not desktop.supported():
+            return []
+        tools = self.installed_tools() if tools is None else tools
+        installed = [a for a in self.catalog.apps.values() if a.command and a.package in tools]
+        if not installed:
+            return []
+        bin_dir = self.bin_dir()
+        return [app for app in installed
+                if (bin_dir / app.command).exists() and self._write_launcher(app, bin_dir, quiet=True)]
 
     def remove(self, app: App) -> None:
         tools = self.installed_tools()

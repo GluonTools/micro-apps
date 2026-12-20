@@ -112,13 +112,28 @@ def update_command(uv: str, source: Source) -> list[str]:
 
 # ----- the menu entry -----
 
+def manager_command(package_dir: Path = PACKAGE_DIR) -> list[str] | None:
+    """How the app menu starts the manager: the installed copy, else this checkout through uv."""
+    checkout = None if installed_copy(package_dir) else package_dir.parent
+    search = os.environ.get("PATH", "").split(os.pathsep)
+    if checkout is not None:        # `uv run` puts the checkout's own .venv/bin first
+        search = [d for d in search if d and not Path(d).resolve().is_relative_to(checkout.resolve())]
+    executable = shutil.which("automatall-gui", path=os.pathsep.join(search))
+    if executable:
+        return [executable]
+    uv = shutil.which("uv")
+    if checkout is not None and uv and (checkout / "main.py").is_file():
+        return [uv, "run", "--project", str(checkout), str(checkout / "main.py")]
+    return None
+
+
 def write_menu_entry() -> Path | None:
-    executable = shutil.which("automatall-gui")
-    if not executable or not desktop.supported():
+    command = manager_command()
+    if not command or not desktop.supported():
         return None
     icon = desktop.install_icon(ENTRY_ID, ICON, "system-software-install")
     return desktop.write_entry(ENTRY_ID, "Automatall", "Install and launch your small apps",
-                               Path(executable), icon=icon, category="tools",
+                               command, icon=icon, category="tools",
                                keywords=["apps", "install", "update"], wm_class=WM_CLASS)
 
 
@@ -129,9 +144,10 @@ def remove_menu_entry() -> None:
 
 
 def ensure_menu_entry() -> Path | None:
-    """Add the manager to the app menu the first time an installed copy runs; refresh it afterwards
-    (a new version may bring a new icon). Once removed with `automatall menu-entry --remove`, it stays removed."""
-    if not installed_copy() or not desktop.supported():
+    """Add the manager to the app menu the first time it runs (installed, or from a checkout with
+    `uv run main.py`); refresh it afterwards (a new version may bring a new icon, the entry may be gone).
+    Once removed with `automatall menu-entry --remove`, it stays removed."""
+    if not desktop.supported():
         return None
     entry = desktop.entry_path(ENTRY_ID)
     if not entry.exists() and _marker().exists():

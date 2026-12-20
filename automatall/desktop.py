@@ -38,19 +38,24 @@ def _exec_arg(path: Path) -> str:
     return text
 
 
-def write_entry(entry_id: str, name: str, comment: str, executable: Path, *,
+def write_entry(entry_id: str, name: str, comment: str, executable: Path | list, *,
                 icon: str = "application-x-executable", category: str = "",
                 keywords: list[str] | None = None, wm_class: str | None = None) -> Path | None:
+    """Write the launcher; a launcher that already says the same is left as it is.
+
+    `executable` is a program, or a command line as a list.
+    """
     if not supported():
         return None
     path = entry_path(entry_id)
     path.parent.mkdir(parents=True, exist_ok=True)
+    command = executable if isinstance(executable, list) else [executable]
     lines = [
         "[Desktop Entry]",
         "Type=Application",
         f"Name={_clean(name)}",
         f"Comment={_clean(comment)}",
-        f"Exec={_exec_arg(executable)}",
+        "Exec=" + " ".join(_exec_arg(Path(arg) if not isinstance(arg, Path) else arg) for arg in command),
         f"Icon={icon}",
         "Terminal=false",
         f"Categories={CATEGORIES.get(category, 'Utility;')}",
@@ -60,9 +65,18 @@ def write_entry(entry_id: str, name: str, comment: str, executable: Path, *,
     if wm_class:
         lines.append(f"StartupWMClass={wm_class}")
     lines.append(f"X-Automatall-Id={entry_id}")
-    path.write_text("\n".join(lines) + "\n")
-    _refresh_menu()
+    text = "\n".join(lines) + "\n"
+    if _read(path) != text:
+        path.write_text(text)
+        _refresh_menu()
     return path
+
+
+def _read(path: Path) -> str | None:
+    try:
+        return path.read_text()
+    except (OSError, UnicodeDecodeError):
+        return None
 
 
 def remove_entry(entry_id: str) -> None:
@@ -78,8 +92,15 @@ def install_icon(entry_id: str, icon_file: Path | None, fallback: str) -> str:
         return fallback
     target = paths.data_dir() / "icons" / f"{entry_id}{icon_file.suffix}"
     target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(icon_file, target)
+    if not target.is_file() or target.read_bytes() != icon_file.read_bytes():
+        shutil.copyfile(icon_file, target)
     return str(target)
+
+
+def snapshot(entry_id: str) -> tuple:
+    """The launcher and icon files of an entry as they are now, to tell whether a repair changed them."""
+    icons = sorted((p.name, p.read_bytes()) for p in (paths.data_dir() / "icons").glob(f"{entry_id}.*"))
+    return _read(entry_path(entry_id)), icons
 
 
 def _refresh_menu() -> None:

@@ -43,6 +43,11 @@ def suites(selected: list[str]) -> list[tuple[str, list[str], str | None]]:
         found.append((app_dir.name, ["uv", "run", "--quiet", "--project", str(app_dir.relative_to(ROOT)),
                                      "python", "-m", "unittest", "discover", "-s",
                                      str(tests_dir.relative_to(ROOT))], toolkit_of(deps)))
+    for tests_dir in sorted(ROOT.glob("apps/*/mobile/tests")):      # phone apps have their own environment
+        mobile = tests_dir.parent
+        found.append((f"{mobile.parent.name}-phone", ["uv", "run", "--quiet", "--project", str(mobile.relative_to(ROOT)),
+                                                      "python", "-m", "unittest", "discover", "-s",
+                                                      str(tests_dir.relative_to(ROOT))], None))
     if selected:
         unknown = set(selected) - {name for name, _, _ in found}
         if unknown:

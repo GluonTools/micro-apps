@@ -172,6 +172,8 @@ def cmd_menu_entry(manager: Manager, args) -> int:
         print("Removed the manager from the app menu; it will not be added back.")
         return 0
     entry = selfupdate.write_menu_entry()
+    for app in manager.repair_launchers():
+        print(f"Repaired the app-menu entry of {app.name}")
     if not entry:
         print("automatall-gui is not on PATH; install the manager with `uv tool install` first.", file=sys.stderr)
         return 1
@@ -227,8 +229,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("gui", help="open the graphical manager")
     p.set_defaults(func=cmd_gui)
 
-    p = sub.add_parser("menu-entry", help="add the graphical manager to the system app menu "
-                                          "(done for you the first time an installed manager runs)")
+    p = sub.add_parser("menu-entry", help="add the graphical manager to the system app menu, and put back missing "
+                                          "entries of installed apps (done for you when the manager starts)")
     p.add_argument("--remove", action="store_true", help="take it out of the menu, for good")
     p.set_defaults(func=cmd_menu_entry)
     return parser

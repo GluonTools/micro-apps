@@ -36,7 +36,10 @@ automatall-gui
 
 The first time it runs, the manager adds itself, with its icon, to the system
 app menu (`automatall menu-entry --remove` takes it out for good, and
-`automatall menu-entry` puts it back).
+`automatall menu-entry` puts it back). Run from a checkout (`uv run main.py`),
+it does the same, starting the checkout. Each time it starts, it also puts
+back the menu entries and icons of installed apps that are missing or out of
+date, so a new machine or a cleared `~/.local/share` needs nothing by hand.
 
 `--managed-python` gives the manager a Python that includes Tkinter, which the
 graphical manager needs (Debian and Ubuntu ship Tkinter separately as `python3-tk`).
