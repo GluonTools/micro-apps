@@ -3,7 +3,7 @@
 
     uv run run_tests.py                  # unit + gui tests of the manager and every app
     uv run run_tests.py --integration    # also real installs into a throwaway sandbox (minutes)
-    uv run run_tests.py manager sync_master   # only these suites
+    uv run run_tests.py manager pdf_compressor   # only these suites
     uv run run_tests.py --show           # GUI tests on your real display, to watch them
     uv run run_tests.py -v               # print every suite's output, not only failures'
 
@@ -38,6 +38,8 @@ def suites(selected: list[str]) -> list[tuple[str, list[str], str | None]]:
                           "discover", "-s", "tests", "-t", "."], None)]
     for tests_dir in sorted(ROOT.glob("apps/*/tests")):
         app_dir = tests_dir.parent
+        if not (app_dir / "app.yaml").exists():     # not an app (any more): leftovers git ignores
+            continue
         meta = yaml.safe_load((app_dir / "app.yaml").read_text()) or {}
         deps = [d for d in meta.get("system_dependencies") or [] if isinstance(d, str)]
         found.append((app_dir.name, ["uv", "run", "--quiet", "--project", str(app_dir.relative_to(ROOT)),
@@ -45,6 +47,8 @@ def suites(selected: list[str]) -> list[tuple[str, list[str], str | None]]:
                                      str(tests_dir.relative_to(ROOT))], toolkit_of(deps)))
     for tests_dir in sorted(ROOT.glob("apps/*/mobile/tests")):      # phone apps have their own environment
         mobile = tests_dir.parent
+        if not (mobile.parent / "app.yaml").exists():
+            continue
         found.append((f"{mobile.parent.name}-phone", ["uv", "run", "--quiet", "--project", str(mobile.relative_to(ROOT)),
                                                       "python", "-m", "unittest", "discover", "-s",
                                                       str(tests_dir.relative_to(ROOT))], None))

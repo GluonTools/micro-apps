@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import shutil
 import subprocess
 import tomllib
 from dataclasses import dataclass, field
@@ -72,6 +73,8 @@ class Source:
                 raise CatalogError(f"catalog folder not found: {root}")
             return root
         target = self.cache_path()
+        if (target / ".git").is_dir() and not any(p.name != ".git" for p in target.iterdir()):
+            shutil.rmtree(target)       # cloned while the repository was still empty: clone it again
         if not (target / ".git").is_dir():
             target.parent.mkdir(parents=True, exist_ok=True)
             branch = ["--branch", self.ref] if self.ref else []

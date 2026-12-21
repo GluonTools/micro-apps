@@ -10,7 +10,7 @@ environment a GTK 3, GTK 4, Qt, pygame or Tk program needs to draw off screen:
 
 To run any program the same way (it draws, but nowhere you can see):
 
-    uv run python -m tests.headless gtk4 -- uv run --project apps/musiqiya musiqiya
+    uv run python -m tests.headless gtk4 -- uv run --project apps/duplicate_cleaner duplicate-cleaner
 
 Tests are grouped in tiers; a plain `python -m unittest` runs only "unit":
 - unit:        fast, no windows, nothing installed

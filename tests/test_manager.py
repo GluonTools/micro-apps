@@ -12,6 +12,7 @@ from automatall import desktop, selfupdate, sysdeps
 from automatall.catalog import Catalog, Source, load_app
 from automatall.environment import unsnap
 from automatall.manager import Manager
+from tests.offline import external_ids, offline_externals
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -101,7 +102,7 @@ class TestUnsnap(unittest.TestCase):
         self.assertEqual(env, {"HOME": "/home/u", "GTK_PATH": "/x"})
 
 
-class TestSource(unittest.TestCase):
+class TestSource(TempDirTestCase):
     def test_parse(self):
         self.assertEqual(Source.parse("https://h/r.git#dev"), Source("https://h/r.git", "dev"))
         self.assertTrue(Source.parse("git@github.com:me/r.git").is_remote)
@@ -109,20 +110,36 @@ class TestSource(unittest.TestCase):
         self.assertFalse(local.is_remote)
         self.assertTrue(Path(local.location).is_absolute())
 
+    def test_a_repository_cloned_while_empty_is_cloned_again(self):
+        bare = self.tmp / "remote.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(bare)], check=True)
+        source = Source(f"file://{bare}")
+        self.assertEqual([p.name for p in source.checkout(log=lambda _: None).iterdir()], [".git"])
+        work = self.tmp / "work"
+        subprocess.run(["git", "clone", "-q", str(bare), str(work)], check=True, capture_output=True)
+        (work / "app.yaml").write_text("name: x\n")
+        git = ["git", "-C", str(work), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+        subprocess.run([*git, "add", "."], check=True)
+        subprocess.run([*git, "commit", "-qm", "first"], check=True)
+        subprocess.run([*git, "push", "-q", "origin", "HEAD:main"], check=True, capture_output=True)
+        self.assertTrue((source.checkout(log=lambda _: None) / "app.yaml").is_file())
+
 
 class TestRepositoryCatalog(unittest.TestCase):
     """The real apps/ folder: every app must load and be installable."""
 
     def test_every_app_loads(self):
-        catalog = Catalog.load(Source(str(REPO)), log=lambda _: None)
+        with offline_externals():                       # apps in their own repositories: not cloned here
+            catalog = Catalog.load(Source(str(REPO)), log=lambda _: None)
         self.assertEqual(catalog.errors, [])
         folders = {p.parent.name for p in REPO.glob("apps/*/app.yaml")}
-        self.assertEqual(set(catalog.apps), folders)
+        self.assertEqual(set(catalog.apps), folders | external_ids())
         for app in catalog.apps.values():
             with self.subTest(app=app.id):
                 self.assertTrue(app.package.startswith("automatall-"), app.package)
                 self.assertTrue(app.command, "pyproject.toml declares no script")
-                self.assertTrue((app.path / "src" / app.id / "app.py").is_file())
+                if app.id not in external_ids():          # their own repositories test their layout
+                    self.assertTrue((app.path / "src" / app.id / "app.py").is_file())
 
 
 class TestCatalog(TempDirTestCase):

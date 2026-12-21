@@ -73,5 +73,9 @@ for app_id, (name, top, bottom, glyph) in APPS.items():
 </svg>
 '''
     target = ROOT / "automatall" / "icon.svg" if app_id == "automatall" else ROOT / "apps" / app_id / "icon.svg"
+    if app_id != "automatall" and not (target.parent / "app.yaml").exists():
+        print(f"{app_id}: lives in its own repository; copy its icon there:")
+        target = ROOT / "build" / "icons" / f"{app_id}.svg"
+        target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(svg)
     print(target.relative_to(ROOT))
