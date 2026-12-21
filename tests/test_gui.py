@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from automatall.catalog import Source
+from tests.offline import external_ids, offline_externals
 from tests.headless import tier
 
 REPO = Path(__file__).resolve().parent.parent
@@ -29,9 +30,13 @@ class TestManagerWindow(unittest.TestCase):
         root_dir = Path(tmp.name)
         patcher = mock.patch.dict(os.environ, {"UV_TOOL_DIR": str(root_dir / "tools"),
                                                "UV_TOOL_BIN_DIR": str(root_dir / "bin"),
-                                               "XDG_DATA_HOME": str(root_dir / "data")})
+                                               "XDG_DATA_HOME": str(root_dir / "data"),
+                                               "XDG_CACHE_HOME": str(root_dir / "cache")})
         patcher.start()
         self.addCleanup(patcher.stop)
+        offline = offline_externals()                   # apps in their own repositories: not cloned here
+        offline.__enter__()
+        self.addCleanup(offline.__exit__, None, None, None)
 
         self.root = tk.Tk()
         self.addCleanup(self.root.destroy)
@@ -50,7 +55,7 @@ class TestManagerWindow(unittest.TestCase):
         return list(self.window.tree.get_children())
 
     def test_lists_every_app(self):
-        self.assertEqual(len(self.shown()), len(list(REPO.glob("apps/*/app.yaml"))))
+        self.assertEqual(len(self.shown()), len(list(REPO.glob("apps/*/app.yaml"))) + len(external_ids()))
         self.assertIn("0 installed", self.window.status.cget("text"))
 
     def test_search_and_filters(self):

@@ -9,4 +9,8 @@
 #     repo: https://github.com/<you>/my-tool.git
 #     ref: main        # optional: branch, tag or commit
 #     path: .          # optional: folder inside the repo
-external: []
+external:
+  - id: musiqiya
+    repo: https://github.com/GluonTools/musiqiya.git
+  - id: sync_master
+    repo: https://github.com/GluonTools/sync-master.git

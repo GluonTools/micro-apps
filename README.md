@@ -11,8 +11,8 @@ Each app's page says what it does, how to use it and where it keeps its data.
 
 | | App | What it does |
 | --- | --- | --- |
-| <img src="apps/musiqiya/icon.svg" alt="" width="32"> | [Musiqiya](apps/musiqiya/README.md) | Find music on YouTube, download the sound, and listen from your own files: playlists, stars, statistics shared across your devices, and an [Android version](apps/musiqiya/mobile/README.md) |
-| <img src="apps/sync_master/icon.svg" alt="" width="32"> | [Sync Master](apps/sync_master/README.md) | Keep folders in step between your computer and a USB stick or external drive, without a server; nothing changes until you accept |
+| <img src="https://raw.githubusercontent.com/GluonTools/musiqiya/main/icon.svg" alt="" width="32"> | [Musiqiya](https://github.com/GluonTools/musiqiya) | Find music on YouTube, download the sound, and listen from your own files: playlists, stars, statistics shared across your devices, and an [Android version](https://github.com/GluonTools/musiqiya/blob/main/mobile/README.md) |
+| <img src="https://raw.githubusercontent.com/GluonTools/sync-master/main/icon.svg" alt="" width="32"> | [Sync Master](https://github.com/GluonTools/sync-master) | Keep folders in step between your computer and a USB stick or external drive, without a server; nothing changes until you accept |
 | <img src="apps/duplicate_cleaner/icon.svg" alt="" width="32"> | [Duplicate Cleaner](apps/duplicate_cleaner/README.md) | Find files with identical contents in a folder and move the extra copies to the trash |
 | <img src="apps/symlink_creator/icon.svg" alt="" width="32"> | [Symlink Creator](apps/symlink_creator/README.md) | Create symbolic links without the terminal |
 | <img src="apps/the_file_land/icon.svg" alt="" width="32"> | [The File Land](apps/the_file_land/README.md) | Place files and folders on a map as markers and open them from there |
@@ -130,7 +130,7 @@ uv run automatall install -e symlink_creator     # editable: runs your working t
 ```bash
 uv run run_tests.py                     # the manager and every app: unit + GUI tests (~1 min)
 uv run run_tests.py --integration       # also real installs into a throwaway sandbox (minutes)
-uv run run_tests.py manager sync_master # only these suites
+uv run run_tests.py manager pdf_compressor # only these suites
 uv run run_tests.py --show -v           # watch the GUI tests on your display, with all output
 ```
 
@@ -144,13 +144,13 @@ are skipped.
 To run anything else the same way, for example an app you want to screenshot:
 
 ```bash
-uv run python -m tests.headless gtk4 -- uv run --project apps/musiqiya musiqiya
+uv run python -m tests.headless gtk4 -- uv run --project apps/duplicate_cleaner duplicate-cleaner
 ```
  A plain `python -m unittest` runs only the
 fast unit tests. Tiers and displays are explained in [tests/headless.py](tests/headless.py).
 
 An app's GUI tests check `"gui" in AUTOMATALL_TEST_TIERS` before opening any
-window; see [apps/sync_master/tests](apps/sync_master/tests/test_sync_master.py).
+window; see [apps/duplicate_cleaner/tests](apps/duplicate_cleaner/tests).
 
 `update` reinstalls an app when its committed files change (or its version in
 `pyproject.toml` does); editable installs always run the working tree.
@@ -180,10 +180,7 @@ external:
 - APP: syncthin
 - APP: sanitize .bib files (check for published preprints; clean entries)
 - Manager: a help button beside each app that shows its README.
-- Musiqiya on Android: first release. Create the signing key and the two repository secrets, then push a
-  `musiqiya-v0.1.0` tag (see [apps/musiqiya/mobile/README.md](apps/musiqiya/mobile/README.md#releases)).
-- Musiqiya on Android: search and "download later" from the phone, edit stars, tags and playlists there,
-  lock-screen controls.
+- Musiqiya: see [its roadmap](https://github.com/GluonTools/musiqiya#roadmap).
 
 - APP: epub 2 pdf
 - APP: organize in space clickable icons that open the associated folder.

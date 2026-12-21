@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from automatall import cli
+from tests.offline import offline_externals
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -27,7 +28,7 @@ class CliTestCase(unittest.TestCase):
 
     def run_cli(self, *args: str) -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), offline_externals():
             code = cli.main(["--catalog", str(REPO), *args])
         return code, out.getvalue(), err.getvalue()
 
