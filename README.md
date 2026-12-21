@@ -180,10 +180,7 @@ external:
 - APP: syncthin
 - APP: sanitize .bib files (check for published preprints; clean entries)
 - Manager: a help button beside each app that shows its README.
-- Musiqiya on Android: first release, from [its repository](https://github.com/GluonTools/musiqiya): push a
-  `v0.1.0` tag there.
-- Musiqiya on Android: search and "download later" from the phone, edit stars, tags and playlists there,
-  lock-screen controls.
+- Musiqiya: see [its roadmap](https://github.com/GluonTools/musiqiya#roadmap).
 
 - APP: epub 2 pdf
 - APP: organize in space clickable icons that open the associated folder.
