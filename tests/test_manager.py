@@ -176,6 +176,29 @@ class TestDesktopEntry(TempDirTestCase):
             desktop.write_entry("demo", "Demo", "", ["/usr/bin/uv", "run", "/my code/main.py"])
             self.assertEqual(refresh.call_count, 1)            # the same entry again: nothing written
 
+    def test_the_launch_script_shows_why_an_app_failed(self):
+        if not desktop.supported():
+            self.skipTest("desktop entries are Linux-only")
+        script = desktop.launch_script()
+        fake_bin = self.tmp / "fake-bin"                      # a zenity that only writes down what it was asked
+        fake_bin.mkdir()
+        (fake_bin / "zenity").write_text('#!/bin/sh\necho "$@" > "$SHOWN"\n')
+        (fake_bin / "zenity").chmod(0o755)
+        env = dict(os.environ, PATH=f"{fake_bin}:/usr/bin:/bin", XDG_STATE_HOME=str(self.tmp / "state"),
+                   SHOWN=str(self.tmp / "shown"))
+        failing = subprocess.run([str(script), "demo", "Demo App", "sh", "-c", "echo No module named x >&2; exit 1"],
+                                 env=env)
+        self.assertEqual(failing.returncode, 1)
+        log = self.tmp / "state" / "automatall" / "demo.log"
+        self.assertEqual(log.read_text(), "No module named x\n")
+        shown = (self.tmp / "shown").read_text()
+        self.assertIn("Demo App stopped with an error", shown)
+        self.assertIn(str(log), shown)
+        (self.tmp / "shown").unlink()
+        for fine in ("exit 0", "kill -TERM $$"):            # closed normally, or stopped with the session
+            subprocess.run([str(script), "demo", "Demo App", "sh", "-c", fine], env=env)
+        self.assertFalse((self.tmp / "shown").exists())
+
 
 class TestManager(TempDirTestCase):
     def make_manager(self, uv_list: str) -> Manager:
@@ -257,7 +280,8 @@ class TestLauncherRepair(TempDirTestCase):
     def test_missing_or_outdated_entries_are_put_back(self):
         entry = desktop.entry_path("demo")
         self.assertEqual(self.repair(), ["demo"])                       # a new machine
-        self.assertIn(f"Exec={self.tmp / 'bin' / 'demo'}", entry.read_text())
+        self.assertIn(f"Exec={desktop.launch_script()} demo ", entry.read_text())     # started through the script
+        self.assertIn(f" {self.tmp / 'bin' / 'demo'}\n", entry.read_text())
         icon = Path(next(l for l in entry.read_text().splitlines() if l.startswith("Icon=")).split("=", 1)[1])
         self.assertEqual(icon.read_text(), "<svg/>")
         self.assertEqual(self.repair(), [])                             # all there: nothing to do

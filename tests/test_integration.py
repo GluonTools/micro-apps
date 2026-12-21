@@ -76,7 +76,7 @@ class TestInstallLifecycle(IntegrationTestCase):
         self.automatall("install", "--skip-system-deps", "symlink_creator")
 
         entry = self.sandbox / "data" / "applications" / "automatall-symlink_creator.desktop"
-        self.assertIn(f"Exec={self.sandbox / 'bin' / 'symlink-creator'}", entry.read_text())
+        self.assertIn(f" {self.sandbox / 'bin' / 'symlink-creator'}\n", entry.read_text())
         state = json.loads((self.sandbox / "data" / "automatall" / "installed.json").read_text())
         self.assertEqual(state["apps"]["symlink_creator"]["package"], "automatall-symlink-creator")
         self.assertIn("symlink_creator  v1.0.0", self.automatall("list", "--installed"))

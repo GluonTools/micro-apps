@@ -97,10 +97,45 @@ def install_icon(entry_id: str, icon_file: Path | None, fallback: str) -> str:
     return str(target)
 
 
+# Apps started from the menu have no terminal: an app that cannot start (a missing module, a broken
+# dependency) would vanish without a word. This keeps what it printed and shows it when it failed.
+LAUNCH_SCRIPT = r"""#!/bin/sh
+# Written by Automatall: starts an app from the menu, and shows why when it fails.
+# Usage: launch <app id> <app name> <program> [arguments...]
+id="$1"; name="$2"; shift 2
+logs="${XDG_STATE_HOME:-$HOME/.local/state}/automatall"
+mkdir -p "$logs"
+log="$logs/$id.log"
+"$@" 2>"$log"
+status=$?
+# 1-127: the app failed; 128 and above: it was stopped by a signal (closing the session), not an error
+if [ "$status" -gt 0 ] && [ "$status" -lt 128 ]; then
+    if command -v zenity >/dev/null 2>&1; then
+        zenity --text-info --title="$name stopped with an error" --filename="$log" \
+               --width=800 --height=450 --font=monospace >/dev/null 2>&1
+    elif command -v notify-send >/dev/null 2>&1; then
+        notify-send "$name stopped with an error" "What it printed is in $log"
+    fi
+fi
+exit "$status"
+"""
+
+
+def launch_script() -> Path:
+    """The script the menu entries start apps with; written again when missing or outdated."""
+    path = paths.data_dir() / "launch"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if _read(path) != LAUNCH_SCRIPT:
+        path.write_text(LAUNCH_SCRIPT)
+    if not path.stat().st_mode & 0o100:
+        path.chmod(0o755)
+    return path
+
+
 def snapshot(entry_id: str) -> tuple:
     """The launcher and icon files of an entry as they are now, to tell whether a repair changed them."""
     icons = sorted((p.name, p.read_bytes()) for p in (paths.data_dir() / "icons").glob(f"{entry_id}.*"))
-    return _read(entry_path(entry_id)), icons
+    return _read(entry_path(entry_id)), icons, _read(paths.data_dir() / "launch")
 
 
 def _refresh_menu() -> None:

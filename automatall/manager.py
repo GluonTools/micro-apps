@@ -156,7 +156,9 @@ class Manager:
             return False
         before = desktop.snapshot(app.id)
         icon = desktop.install_icon(app.id, app.icon_file, app.icon or "application-x-executable")
-        entry = desktop.write_entry(app.id, app.name, app.description, (bin_dir or self.bin_dir()) / app.command,
+        program = (bin_dir or self.bin_dir()) / app.command
+        entry = desktop.write_entry(app.id, app.name, app.description,
+                                    [desktop.launch_script(), app.id, app.name, program],
                                     icon=icon, category=app.category, keywords=app.tags)
         changed = desktop.snapshot(app.id) != before
         if not quiet or changed:
