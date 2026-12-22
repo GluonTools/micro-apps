@@ -1,7 +1,7 @@
 """The manager updating itself, and its own entry in the app menu.
 
 The manager is installed like the apps (`uv tool install` of the catalog
-repository), so it is outdated when the catalog's copy of the `automatall`
+repository), so it is outdated when the catalog's copy of the `micro_apps`
 package differs from the copy that is running. Comparing the files themselves
 works whichever way the manager was installed (git URL, local folder).
 A manager run from the catalog checkout itself (`uv run`, editable installs)
@@ -20,11 +20,12 @@ from pathlib import Path
 from . import __version__, desktop, paths
 from .catalog import Source, _files_hash, _git, _walk_files
 
-PACKAGE = "automatall"
+PACKAGE = "micro-apps"      # the distribution, in pyproject.toml
+MODULE = "micro_apps"       # its folder in the repository
 PACKAGE_DIR = Path(__file__).resolve().parent
 ICON = PACKAGE_DIR / "icon.svg"
 ENTRY_ID = "manager"
-WM_CLASS = "Automatall"     # the Tk window's class, so the dock matches it to the menu entry
+WM_CLASS = "MicroApps"     # the Tk window's class, so the dock matches it to the menu entry
 _ENTRY_MARKER = "menu-entry-created"
 
 
@@ -63,7 +64,7 @@ def catalog_version(root: Path) -> str | None:
         project = tomllib.loads((root / "pyproject.toml").read_text())["project"]
     except (OSError, KeyError, tomllib.TOMLDecodeError):
         return None
-    if project.get("name") != PACKAGE or not (root / PACKAGE / "__init__.py").is_file():
+    if project.get("name") != PACKAGE or not (root / MODULE / "__init__.py").is_file():
         return None
     return str(project.get("version", "?"))
 
@@ -79,7 +80,7 @@ def check(source: Source, root: Path, package_dir: Path = PACKAGE_DIR,
     if available != installed_version:
         newer = _version_key(available) > _version_key(installed_version)
         return SelfUpdate(installed_version, available, source) if newer else None  # never offer a downgrade
-    if files_hash(root / PACKAGE) == _installed_hash(package_dir):
+    if files_hash(root / MODULE) == _installed_hash(package_dir):
         return None
     return SelfUpdate(installed_version, available, source)
 
@@ -118,7 +119,7 @@ def manager_command(package_dir: Path = PACKAGE_DIR) -> list[str] | None:
     search = os.environ.get("PATH", "").split(os.pathsep)
     if checkout is not None:        # `uv run` puts the checkout's own .venv/bin first
         search = [d for d in search if d and not Path(d).resolve().is_relative_to(checkout.resolve())]
-    executable = shutil.which("automatall-gui", path=os.pathsep.join(search))
+    executable = shutil.which("micro-apps-gui", path=os.pathsep.join(search))
     if executable:
         return [executable]
     uv = shutil.which("uv")
@@ -132,7 +133,7 @@ def write_menu_entry() -> Path | None:
     if not command or not desktop.supported():
         return None
     icon = desktop.install_icon(ENTRY_ID, ICON, "system-software-install")
-    return desktop.write_entry(ENTRY_ID, "Automatall", "Install and launch your small apps",
+    return desktop.write_entry(ENTRY_ID, "Micro Apps", "Install and launch your small apps",
                                command, icon=icon, category="tools",
                                keywords=["apps", "install", "update"], wm_class=WM_CLASS)
 
@@ -146,7 +147,7 @@ def remove_menu_entry() -> None:
 def ensure_menu_entry() -> Path | None:
     """Add the manager to the app menu the first time it runs (installed, or from a checkout with
     `uv run main.py`); refresh it afterwards (a new version may bring a new icon, the entry may be gone).
-    Once removed with `automatall menu-entry --remove`, it stays removed."""
+    Once removed with `micro-apps menu-entry --remove`, it stays removed."""
     if not desktop.supported():
         return None
     entry = desktop.entry_path(ENTRY_ID)
@@ -168,7 +169,7 @@ def _marker() -> Path:
 
 def restart_gui() -> None:
     """Start the (just updated) graphical manager in a new process."""
-    executable = shutil.which("automatall-gui")
-    cmd = [executable] if executable else [sys.executable, "-m", "automatall.gui"]
+    executable = shutil.which("micro-apps-gui")
+    cmd = [executable] if executable else [sys.executable, "-m", "micro_apps.gui"]
     subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=os.environ.copy())

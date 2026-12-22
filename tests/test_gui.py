@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from automatall.catalog import Source
+from micro_apps.catalog import Source
 from tests.offline import external_ids, offline_externals
 from tests.headless import tier
 
@@ -23,7 +23,7 @@ except ImportError:
 @unittest.skipUnless(os.environ.get("DISPLAY"), "Tk needs an X display: install Xvfb (sudo apt install xvfb)")
 class TestManagerWindow(unittest.TestCase):
     def setUp(self):
-        from automatall.gui import ManagerWindow
+        from micro_apps.gui import ManagerWindow
 
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -81,7 +81,7 @@ class TestManagerWindow(unittest.TestCase):
         self.assertEqual(enabled, {"Install": True, "Launch": False, "Update": False, "Remove": False})
 
     def test_manager_update_bar(self):
-        from automatall import selfupdate
+        from micro_apps import selfupdate
         self.assertFalse(self.window.self_bar.winfo_ismapped())  # run from this checkout: nothing to update
         mine = selfupdate.SelfUpdate("0.2.0", "0.3.0", Source(str(REPO)))
         with mock.patch.object(self.window.manager, "self_update", return_value=mine), \

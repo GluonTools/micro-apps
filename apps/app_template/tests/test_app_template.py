@@ -137,11 +137,11 @@ class TestAppGeneratorLogic(unittest.TestCase):
         self.assertIn('description = "say \\"hi\\""', content)
 
     def test_find_apps_dir_from_env(self):
-        os.environ["AUTOMATALL_APPS_DIR"] = self.test_dir
+        os.environ["MICRO_APPS_DIR"] = self.test_dir
         try:
             self.assertEqual(find_apps_dir(), Path(self.test_dir))
         finally:
-            del os.environ["AUTOMATALL_APPS_DIR"]
+            del os.environ["MICRO_APPS_DIR"]
 
     # ========== STRUCTURE CREATION ==========
 

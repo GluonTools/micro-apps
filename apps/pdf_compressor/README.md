@@ -8,7 +8,7 @@ it.
 
 ## Install
 
-    automatall install pdf_compressor
+    micro-apps install pdf_compressor
 
 It needs Ghostscript (the `gs` command) and GTK 3, plus a C compiler,
 pkg-config and the GObject-introspection and Cairo development headers

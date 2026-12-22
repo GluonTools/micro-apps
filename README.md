@@ -1,4 +1,8 @@
-# <img src="automatall/icon.svg" alt="" width="40" align="top"> Automatall
+# <img src="micro_apps/icon.svg" alt="" width="40" align="top"> Micro Apps
+
+<!-- footprint-ai:start -->
+[![AI footprint](.footprint-ai/badge.svg)](.footprint-ai/SUMMARY.md)
+<!-- footprint-ai:end -->
 
 A catalog of small personal apps and a manager that installs only the ones you
 need on each machine. Every app is installed into an environment of its own
@@ -30,13 +34,13 @@ Each app's page says what it does, how to use it and where it keeps its data.
 The only prerequisite is [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
 ```bash
-uv tool install --managed-python git+https://github.com/agussomacal/Automatall.git
-automatall-gui
+uv tool install --managed-python git+https://github.com/GluonTools/micro-apps.git
+micro-apps-gui
 ```
 
 The first time it runs, the manager adds itself, with its icon, to the system
-app menu (`automatall menu-entry --remove` takes it out for good, and
-`automatall menu-entry` puts it back). Run from a checkout (`uv run main.py`),
+app menu (`micro-apps menu-entry --remove` takes it out for good, and
+`micro-apps menu-entry` puts it back). Run from a checkout (`uv run main.py`),
 it does the same, starting the checkout. Each time it starts, it also puts
 back the menu entries and icons of installed apps that are missing or out of
 date, so a new machine or a cleared `~/.local/share` needs nothing by hand.
@@ -44,9 +48,24 @@ date, so a new machine or a cleared `~/.local/share` needs nothing by hand.
 `--managed-python` gives the manager a Python that includes Tkinter, which the
 graphical manager needs (Debian and Ubuntu ship Tkinter separately as `python3-tk`).
 
+### Coming from Automatall
+
+Micro Apps is the new name of Automatall. Install it as above, then remove the
+old manager:
+
+```bash
+uv tool uninstall automatall
+```
+
+Installed apps and their settings stay as they are: the folders
+(`~/.config/automatall`, `~/.local/share/automatall`) and the apps' package
+names (`automatall-<app>`) keep the old name. If you set `AUTOMATALL_CATALOG` or
+a `catalog:` in `config.yaml`, point it to the new repository (the variable is
+now `MICRO_APPS_CATALOG`).
+
 ## Use it
 
-The graphical manager is `automatall-gui` (or `uv run main.py` from a checkout).
+The graphical manager is `micro-apps-gui` (or `uv run main.py` from a checkout).
 It lists the catalog, shows each app's system dependencies, and installs,
 updates, removes and launches apps. When the catalog has a newer version of
 the manager itself, a bar above the list offers **Update and Restart**.
@@ -54,12 +73,12 @@ the manager itself, a bar above the list offers **Update and Restart**.
 The same from the command line:
 
 ```bash
-automatall list                     # the catalog; `--installed` for yours
-automatall info pdf_compressor      # details and system dependencies
-automatall install symlink_creator  # checks system packages, then installs
-automatall run symlink_creator      # or start it from the app menu
-automatall update                   # fetch the catalog, reinstall apps that changed, and the manager
-automatall remove symlink_creator
+micro-apps list                     # the catalog; `--installed` for yours
+micro-apps info pdf_compressor      # details and system dependencies
+micro-apps install symlink_creator  # checks system packages, then installs
+micro-apps run symlink_creator      # or start it from the app menu
+micro-apps update                   # fetch the catalog, reinstall apps that changed, and the manager
+micro-apps remove symlink_creator
 ```
 
 Before installing, the manager checks the app's system dependencies (GTK,
@@ -67,10 +86,10 @@ Ghostscript, the headers PyGObject is compiled against, …) and offers the
 `apt`/`dnf`/`pacman`/`brew` command that installs the missing ones.
 
 By default the catalog is this GitHub repository. To use another one, pass
-`--catalog`, set `AUTOMATALL_CATALOG`, or write it to `~/.config/automatall/config.yaml`:
+`--catalog`, set `MICRO_APPS_CATALOG`, or write it to `~/.config/automatall/config.yaml`:
 
 ```yaml
-catalog: https://github.com/agussomacal/Automatall.git#master   # URL#branch, or a local folder
+catalog: https://github.com/GluonTools/micro-apps.git#main   # URL#branch, or a local folder
 ```
 
 Run from a checkout, the manager uses that checkout as its catalog.
@@ -78,7 +97,7 @@ Run from a checkout, the manager uses that checkout as its catalog.
 ## How the repository is organised
 
 ```
-automatall/            the manager (CLI, GUI, catalog, installer)
+micro_apps/            the manager (CLI, GUI, catalog, installer)
   system_deps.yaml     shared system-dependency presets
 catalog.yaml           apps that live in other git repositories
 apps/<id>/
@@ -98,7 +117,7 @@ tags: [pdf, compression]
 icon: icon.png             # optional: a file in the app folder, or an icon-theme name
 python: "3.13"             # optional: pin the interpreter (e.g. for packages without newer wheels)
 system_dependencies:
-  - pygobject-build        # presets from automatall/system_deps.yaml
+  - pygobject-build        # presets from micro_apps/system_deps.yaml
   - gtk3
   - ghostscript
   - name: my-tool          # or defined inline
@@ -122,7 +141,7 @@ folder is replaced on every update.
 
 ```bash
 uv run main.py                                   # manager GUI on this checkout
-uv run automatall install -e symlink_creator     # editable: runs your working tree
+uv run micro-apps install -e symlink_creator     # editable: runs your working tree
 ```
 
 ### Tests
@@ -149,15 +168,15 @@ uv run python -m tests.headless gtk4 -- uv run --project apps/duplicate_cleaner 
  A plain `python -m unittest` runs only the
 fast unit tests. Tiers and displays are explained in [tests/headless.py](tests/headless.py).
 
-An app's GUI tests check `"gui" in AUTOMATALL_TEST_TIERS` before opening any
+An app's GUI tests check `"gui" in MICRO_APPS_TEST_TIERS` before opening any
 window; see [apps/duplicate_cleaner/tests](apps/duplicate_cleaner/tests).
 
 `update` reinstalls an app when its committed files change (or its version in
 `pyproject.toml` does); editable installs always run the working tree.
 
 New apps: the **App Generator** app (`apps/app_template`) creates the folder
-above with a GTK 3 skeleton. Run it from the checkout (`automatall install -e app_template`)
-or set `AUTOMATALL_APPS_DIR`.
+above with a GTK 3 skeleton. Run it from the checkout (`micro-apps install -e app_template`)
+or set `MICRO_APPS_DIR`.
 
 ### Apps in their own repository
 

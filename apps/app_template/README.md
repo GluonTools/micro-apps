@@ -2,7 +2,7 @@
 
 # App Generator
 
-A small form that creates the folder of a new Automatall app: the catalog entry,
+A small form that creates the folder of a new app for Micro Apps: the catalog entry,
 the package file, a GTK 3 window that starts, a test and an icon. It is a tool
 for people who write apps for this repository; see the
 [main README](../../README.md) for how apps are laid out and installed.
@@ -12,7 +12,7 @@ for people who write apps for this repository; see the
 Install it from a checkout of this repository, in editable mode, so it can find
 the checkout's `apps/` folder:
 
-    automatall install -e app_template
+    micro-apps install -e app_template
 
 It needs GTK 3, plus a C compiler, pkg-config and the GObject-introspection and
 Cairo headers to build PyGObject; the manager checks them and offers the install
@@ -49,7 +49,7 @@ apps/<id>/
 
 The `apps/` folder is found by looking upwards, from the installed code and from
 the current folder, for a folder holding `catalog.yaml` and `apps/`. Set
-`AUTOMATALL_APPS_DIR` to send new apps somewhere else. It refuses to overwrite an
+`MICRO_APPS_DIR` to send new apps somewhere else. It refuses to overwrite an
 app folder that already exists.
 
 What to do next:
@@ -58,8 +58,8 @@ What to do next:
    `logic.py`, with tests in `tests/`.
 2. Add Python packages to `dependencies` in `pyproject.toml`, and system packages
    to `system_dependencies` in `app.yaml` (presets are in
-   [automatall/system_deps.yaml](../../automatall/system_deps.yaml)).
-3. Try it with `automatall install -e <id>` and `uv run run_tests.py <id>`.
+   [micro_apps/system_deps.yaml](../../micro_apps/system_deps.yaml)).
+3. Try it with `micro-apps install -e <id>` and `uv run run_tests.py <id>`.
 4. Add a `README.md` to the app folder and commit it.
 
 ## Good to know
@@ -68,7 +68,7 @@ What to do next:
   `dependencies.yaml`, files at the top of the folder). The list above is what is
   really created.
 - Installed without `-e`, it usually cannot find the `apps/` folder and shows an
-  error, unless it is started from inside the checkout or `AUTOMATALL_APPS_DIR`
+  error, unless it is started from inside the checkout or `MICRO_APPS_DIR`
   is set.
 - A downloaded icon must be at least 1 KB; if the download fails, the purple
   placeholder is used and the status line says so.

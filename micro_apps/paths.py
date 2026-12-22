@@ -1,4 +1,8 @@
-"""Where the manager keeps its files (XDG base directories)."""
+"""Where the manager keeps its files (XDG base directories).
+
+The folders are still called `automatall`, the project's name until December 2026: they hold
+the settings and the list of installed apps, and Musiqiya and Sync Master use them too.
+"""
 import os
 from pathlib import Path
 

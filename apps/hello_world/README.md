@@ -3,12 +3,12 @@
 # Hello World
 
 The smallest example app: a window that says "Hello, World!". It shows what an
-Automatall app looks like and is handy to check that installing GTK apps works
+Micro Apps entry looks like and is handy to check that installing GTK apps works
 on a machine.
 
 ## Install
 
-    automatall install hello_world
+    micro-apps install hello_world
 
 It needs GTK 3, plus a C compiler, pkg-config and the GObject-introspection and
 Cairo headers to build PyGObject; the manager checks them and offers the install

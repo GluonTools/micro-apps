@@ -8,7 +8,7 @@ in, and a name; it creates the link and checks that it points where it should.
 
 ## Install
 
-    automatall install symlink_creator
+    micro-apps install symlink_creator
 
 It needs GTK 3, plus a C compiler and the GObject-introspection and Cairo
 headers to build PyGObject; the manager checks them and offers the install

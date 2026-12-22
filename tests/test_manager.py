@@ -1,4 +1,4 @@
-"""Tests for the automatall manager. Run: uv run python -m unittest discover -s tests"""
+"""Tests for the micro-apps manager. Run: uv run python -m unittest discover -s tests"""
 import os
 import shutil
 import subprocess
@@ -8,10 +8,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from automatall import desktop, selfupdate, sysdeps
-from automatall.catalog import Catalog, Source, load_app
-from automatall.environment import unsnap
-from automatall.manager import Manager
+from micro_apps import desktop, selfupdate, sysdeps
+from micro_apps.catalog import Catalog, Source, load_app
+from micro_apps.environment import unsnap
+from micro_apps.manager import Manager
 from tests.offline import external_ids, offline_externals
 
 REPO = Path(__file__).resolve().parent.parent
@@ -230,7 +230,7 @@ class TestManager(TempDirTestCase):
     def test_revision_of_uncommitted_files(self):
         """An app not committed yet (or with local changes) is not 'outdated' forever."""
         import subprocess
-        from automatall.catalog import Catalog, Source
+        from micro_apps.catalog import Catalog, Source
         root = Path(self.tmp) / "repo"
         app_dir = root / "apps" / "fresh"
         (app_dir / "src" / "fresh").mkdir(parents=True)
@@ -322,15 +322,15 @@ class TestSelfUpdate(TempDirTestCase):
 
     def make_catalog(self, version: str = "0.2.0") -> Path:
         root = self.tmp / "catalog"
-        (root / "automatall").mkdir(parents=True)
-        (root / "pyproject.toml").write_text(f'[project]\nname = "automatall"\nversion = "{version}"\n')
-        (root / "automatall" / "__init__.py").write_text("x = 1\n")
-        (root / "automatall" / "icon.svg").write_text("<svg/>")
+        (root / "micro_apps").mkdir(parents=True)
+        (root / "pyproject.toml").write_text(f'[project]\nname = "micro-apps"\nversion = "{version}"\n')
+        (root / "micro_apps" / "__init__.py").write_text("x = 1\n")
+        (root / "micro_apps" / "icon.svg").write_text("<svg/>")
         return root
 
     def install_copy(self, root: Path) -> Path:
-        installed = self.tmp / "venv" / "lib" / "python3.13" / "site-packages" / "automatall"
-        shutil.copytree(root / "automatall", installed)
+        installed = self.tmp / "venv" / "lib" / "python3.13" / "site-packages" / "micro_apps"
+        shutil.copytree(root / "micro_apps", installed)
         (installed / "__pycache__").mkdir(exist_ok=True)
         (installed / "__pycache__" / "x.cpython-313.pyc").write_bytes(b"compiled")
         return installed
@@ -343,7 +343,7 @@ class TestSelfUpdate(TempDirTestCase):
     def test_changed_files_or_version_is_an_update(self):
         root = self.make_catalog()
         installed = self.install_copy(root)
-        (root / "automatall" / "__init__.py").write_text("x = 2\n")
+        (root / "micro_apps" / "__init__.py").write_text("x = 2\n")
         mine = selfupdate.check(Source(str(root)), root, installed, "0.2.0")
         self.assertEqual(mine.change, "changed")
         self.assertEqual(selfupdate.check(Source(str(root)), root, installed, "0.1.0").change, "0.1.0 → 0.2.0")
@@ -354,20 +354,20 @@ class TestSelfUpdate(TempDirTestCase):
         installed = self.install_copy(root)
         subprocess.run(["git", "init", "-q", str(root)], check=True)
         (root / ".gitignore").write_text("scratch.txt\n")
-        (root / "automatall" / "scratch.txt").write_text("not shipped")
+        (root / "micro_apps" / "scratch.txt").write_text("not shipped")
         self.assertIsNone(selfupdate.check(Source(str(root)), root, installed, "0.2.0"))
 
     def test_no_update_from_a_checkout_or_a_catalog_without_the_manager(self):
         root = self.make_catalog()
-        self.assertIsNone(selfupdate.check(Source(str(root)), root, root / "automatall", "0.1.0"))
+        self.assertIsNone(selfupdate.check(Source(str(root)), root, root / "micro_apps", "0.1.0"))
         installed = self.install_copy(root)
         (root / "pyproject.toml").write_text('[project]\nname = "something-else"\nversion = "9"\n')
         self.assertIsNone(selfupdate.check(Source(str(root)), root, installed, "0.1.0"))
 
     def test_this_repository_matches_an_installed_copy_of_itself(self):
         installed = self.install_copy(REPO)
-        import automatall
-        self.assertIsNone(selfupdate.check(Source(str(REPO)), REPO, installed, automatall.__version__))
+        import micro_apps
+        self.assertIsNone(selfupdate.check(Source(str(REPO)), REPO, installed, micro_apps.__version__))
         self.assertIsNone(selfupdate.check(Source(str(REPO)), REPO))  # run from this checkout
 
     def test_install_spec(self):
@@ -375,46 +375,46 @@ class TestSelfUpdate(TempDirTestCase):
                          "git+https://github.com/o/r.git@dev")
         self.assertEqual(selfupdate.install_spec(Source("git@github.com:o/r.git")),
                          "git+ssh://git@github.com/o/r.git")
-        self.assertEqual(selfupdate.install_spec(Source("/home/me/Automatall")), "/home/me/Automatall")
+        self.assertEqual(selfupdate.install_spec(Source("/home/me/micro-apps")), "/home/me/micro-apps")
         self.assertEqual(selfupdate.update_command("uv", Source("/x")),
                          ["uv", "tool", "install", "--managed-python", "--reinstall", "/x"])
 
     def test_menu_entry_from_a_checkout(self):
-        checkout = self.tmp / "Automatall"
-        (checkout / "automatall").mkdir(parents=True)
+        checkout = self.tmp / "micro-apps"
+        (checkout / "micro_apps").mkdir(parents=True)
         (checkout / "main.py").write_text("")
         venv_bin, tools_bin, uv_bin = checkout / ".venv" / "bin", self.tmp / "tools", self.tmp / "uv"
-        for folder, name in ((venv_bin, "automatall-gui"), (uv_bin, "uv")):
+        for folder, name in ((venv_bin, "micro-apps-gui"), (uv_bin, "uv")):
             folder.mkdir(parents=True)
             (folder / name).write_text("#!/bin/sh\n")
             (folder / name).chmod(0o755)
         path = os.pathsep.join(map(str, (venv_bin, tools_bin, uv_bin)))
         with mock.patch.dict(os.environ, {"PATH": path}):
             # not installed: the checkout through uv (not its .venv, which `uv sync` may replace)
-            self.assertEqual(selfupdate.manager_command(checkout / "automatall"),
+            self.assertEqual(selfupdate.manager_command(checkout / "micro_apps"),
                              [str(uv_bin / "uv"), "run", "--project", str(checkout), str(checkout / "main.py")])
             tools_bin.mkdir()
-            (tools_bin / "automatall-gui").write_text("#!/bin/sh\n")
-            (tools_bin / "automatall-gui").chmod(0o755)
-            self.assertEqual(selfupdate.manager_command(checkout / "automatall"),   # installed: that copy
-                             [str(tools_bin / "automatall-gui")])
+            (tools_bin / "micro-apps-gui").write_text("#!/bin/sh\n")
+            (tools_bin / "micro-apps-gui").chmod(0o755)
+            self.assertEqual(selfupdate.manager_command(checkout / "micro_apps"),   # installed: that copy
+                             [str(tools_bin / "micro-apps-gui")])
 
     def test_menu_entry_is_added_once_and_stays_removed(self):
         if not desktop.supported():
             self.skipTest("desktop entries are Linux-only")
         with mock.patch.object(selfupdate, "installed_copy", return_value=True), \
-                mock.patch.object(selfupdate.shutil, "which", return_value="/opt/bin/automatall-gui"), \
+                mock.patch.object(selfupdate.shutil, "which", return_value="/opt/bin/micro-apps-gui"), \
                 mock.patch.object(desktop, "_refresh_menu"):
             entry = selfupdate.ensure_menu_entry()
             text = entry.read_text()
-            self.assertIn("Exec=/opt/bin/automatall-gui", text)
-            self.assertIn("StartupWMClass=Automatall", text)
+            self.assertIn("Exec=/opt/bin/micro-apps-gui", text)
+            self.assertIn("StartupWMClass=MicroApps", text)
             icon = Path(next(l for l in text.splitlines() if l.startswith("Icon=")).split("=", 1)[1])
             self.assertEqual(icon.read_bytes(), selfupdate.ICON.read_bytes())
             selfupdate.remove_menu_entry()
             self.assertIsNone(selfupdate.ensure_menu_entry())
             self.assertFalse(entry.exists())
-            self.assertTrue(selfupdate.write_menu_entry().exists())  # `automatall menu-entry` adds it back
+            self.assertTrue(selfupdate.write_menu_entry().exists())  # `micro-apps menu-entry` adds it back
 
 
 if __name__ == "__main__":

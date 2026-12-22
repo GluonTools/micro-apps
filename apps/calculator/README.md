@@ -6,7 +6,7 @@ A basic four-function calculator in a small window. It is an example app.
 
 ## Install
 
-    automatall install calculator
+    micro-apps install calculator
 
 It needs GTK 3, plus a C compiler, pkg-config and the GObject-introspection and
 Cairo headers to build PyGObject; the manager checks them and offers the install

@@ -28,7 +28,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from automatall.environment import unsnap  # noqa: E402
+from micro_apps.environment import unsnap  # noqa: E402
 from tests.headless import TIERS_VAR, displays, toolkit_env, toolkit_of  # noqa: E402
 
 
@@ -94,7 +94,7 @@ def main() -> int:
     with displays() if not args.show and "gui" in tier_names else _nothing() as (display_env, notes):
         base_env.update(display_env)
         if args.show:
-            base_env["AUTOMATALL_TEST_SHOW"] = "1"
+            base_env["MICRO_APPS_TEST_SHOW"] = "1"
         print(f"Tiers: {', '.join(tier_names)}" + ("  (GUI on your display)" if args.show else ""))
         for note in notes:
             print(f"note: {note}")

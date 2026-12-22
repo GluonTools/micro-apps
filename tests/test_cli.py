@@ -1,4 +1,4 @@
-"""The `automatall` command line against this repository's catalog (unit tier: nothing is installed)."""
+"""The `micro-apps` command line against this repository's catalog (unit tier: nothing is installed)."""
 import contextlib
 import io
 import os
@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from automatall import cli
+from micro_apps import cli
 from tests.offline import offline_externals
 
 REPO = Path(__file__).resolve().parent.parent
@@ -69,8 +69,8 @@ class TestCli(CliTestCase):
 
     def test_check_reports_missing_dependencies(self):
         # Pretend nothing is installed on this machine
-        with mock.patch("automatall.sysdeps.SystemDependency.is_satisfied", return_value=False), \
-                mock.patch("automatall.manager.detect_package_manager", return_value="apt"):
+        with mock.patch("micro_apps.sysdeps.SystemDependency.is_satisfied", return_value=False), \
+                mock.patch("micro_apps.manager.detect_package_manager", return_value="apt"):
             code, out, _ = self.run_cli("check", "pdf_compressor")
         self.assertEqual(code, 1)
         self.assertIn("✗ ghostscript", out)

@@ -9,7 +9,7 @@ lists them, shows their status in colour and opens them in your file manager.
 
 ## Install
 
-    automatall install projects_manager
+    micro-apps install projects_manager
 
 It needs GTK 3, plus a C compiler and the GObject-introspection and Cairo
 headers to build PyGObject; the manager checks them and offers the install

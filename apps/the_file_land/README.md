@@ -9,7 +9,7 @@ shortcuts.
 
 ## Install
 
-    automatall install the_file_land
+    micro-apps install the_file_land
 
 Qt comes with the app. On X11 desktops Qt 6 also needs the xcb-cursor library
 (optional; the manager checks it and offers the install command). Start it

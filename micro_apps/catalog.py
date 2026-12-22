@@ -22,7 +22,7 @@ import yaml
 from . import paths
 from .sysdeps import DependencyError, SystemDependency, load_presets, resolve
 
-DEFAULT_CATALOG = "https://github.com/agussomacal/Automatall.git"
+DEFAULT_CATALOG = "https://github.com/GluonTools/micro-apps.git"
 
 Log = Callable[[str], None]
 
@@ -246,16 +246,16 @@ class Catalog:
         for app in self.apps.values():
             if app_id in (app.command, app.name, app.package):
                 return app
-        raise CatalogError(f"unknown app: {app_id} (see `automatall list`)")
+        raise CatalogError(f"unknown app: {app_id} (see `micro-apps list`)")
 
     def categories(self) -> list[str]:
         return sorted({app.category for app in self.apps.values()})
 
 
 def default_source() -> Source:
-    """AUTOMATALL_CATALOG, else config.yaml's `catalog`, else this checkout, else GitHub."""
-    if os.environ.get("AUTOMATALL_CATALOG"):
-        return Source.parse(os.environ["AUTOMATALL_CATALOG"])
+    """MICRO_APPS_CATALOG, else config.yaml's `catalog`, else this checkout, else GitHub."""
+    if os.environ.get("MICRO_APPS_CATALOG"):
+        return Source.parse(os.environ["MICRO_APPS_CATALOG"])
     config = paths.config_file()
     if config.exists():
         value = (yaml.safe_load(config.read_text()) or {}).get("catalog")

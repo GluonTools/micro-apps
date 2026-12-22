@@ -12,7 +12,7 @@ from unittest import mock
 
 import yaml
 
-from automatall.catalog import Source
+from micro_apps.catalog import Source
 
 REPO = Path(__file__).resolve().parent.parent
 STAND_IN = REPO / "apps" / "hello_world"

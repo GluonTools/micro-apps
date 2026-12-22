@@ -9,7 +9,7 @@ the result is saved as a new file next to it.
 
 ## Install
 
-    automatall install pdf_sanitizer
+    micro-apps install pdf_sanitizer
 
 It needs Poppler's PDF tools (`pdftoppm`), ImageMagick (`convert`) and GTK 3,
 plus a C compiler, pkg-config and the GObject-introspection and Cairo

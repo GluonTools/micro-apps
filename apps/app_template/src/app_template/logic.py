@@ -191,12 +191,12 @@ def download_icon(url: str, output_path: str) -> Tuple[bool, str]:
 
 
 def find_apps_dir() -> Optional[Path]:
-    """The apps/ folder of the Automatall checkout new apps go into.
+    """The apps/ folder of the Micro Apps checkout new apps go into.
 
-    AUTOMATALL_APPS_DIR wins; otherwise look upwards from this file (editable
+    MICRO_APPS_DIR wins; otherwise look upwards from this file (editable
     installs live in the checkout) and from the working directory.
     """
-    env = os.environ.get("AUTOMATALL_APPS_DIR")
+    env = os.environ.get("MICRO_APPS_DIR")
     if env:
         return Path(env).expanduser()
     for start in (Path(__file__).resolve(), Path.cwd().resolve()):
@@ -212,15 +212,15 @@ def _quote(text: str) -> str:
 
 
 def generate_app_yaml(name: str, description: str, category: str, tags: List[str]) -> str:
-    """app.yaml: what the Automatall manager shows and checks."""
-    return f"""# Automatall catalog entry. Package name, version, Python deps and the command
+    """app.yaml: what the Micro Apps manager shows and checks."""
+    return f"""# Micro Apps catalog entry. Package name, version, Python deps and the command
 # come from pyproject.toml; this file holds what the manager shows and checks.
 name: {_quote(name.replace('_', ' ').title())}
 description: {_quote(description)}
 category: {category}
 tags: [{', '.join(tags)}]
 icon: icon.png
-# Presets are defined in automatall/system_deps.yaml
+# Presets are defined in micro_apps/system_deps.yaml
 system_dependencies:
   - pygobject-build
   - gtk3
@@ -310,7 +310,7 @@ def create_app_structure(
         icon_url: Optional[str] = None
 ) -> Tuple[bool, str, str]:
     """
-    Create a new app folder that the Automatall manager can install:
+    Create a new app folder that the Micro Apps manager can install:
 
         <app_name>/app.yaml, pyproject.toml, icon.png
         <app_name>/src/<app_name>/__init__.py, app.py, logic.py

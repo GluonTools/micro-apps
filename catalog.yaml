@@ -1,4 +1,4 @@
-# Automatall catalog.
+# Micro Apps catalog.
 #
 # Every apps/<id>/ folder with an app.yaml is in the catalog automatically.
 # List here the apps that live in their own git repositories; each needs an

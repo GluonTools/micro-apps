@@ -8,7 +8,7 @@ PDF. Ghostscript does the merging; the input files are not changed.
 
 ## Install
 
-    automatall install pdf_concatenator
+    micro-apps install pdf_concatenator
 
 It needs Ghostscript (the `gs` command) and GTK 3, plus a C compiler,
 pkg-config and the GObject-introspection and Cairo development headers

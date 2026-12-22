@@ -28,7 +28,7 @@ class AppGeneratorApp(Gtk.Window):
         self.icon_url = ""
         self.apps_base_dir = ""
 
-        # apps/ folder of the Automatall checkout (see logic.find_apps_dir)
+        # apps/ folder of the Micro Apps checkout (see logic.find_apps_dir)
         apps_dir = logic.find_apps_dir()
         self.apps_base_dir = str(apps_dir) if apps_dir else ""
 
@@ -292,8 +292,8 @@ class AppGeneratorApp(Gtk.Window):
                 return
 
         if not self.apps_base_dir:
-            self.show_error("Cannot find the Automatall apps/ folder. Run this from the checkout "
-                            "(automatall install -e app_template) or set AUTOMATALL_APPS_DIR.")
+            self.show_error("Cannot find the Micro Apps apps/ folder. Run this from the checkout "
+                            "(micro-apps install -e app_template) or set MICRO_APPS_DIR.")
             return
 
         # Disable controls

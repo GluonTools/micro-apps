@@ -30,9 +30,9 @@ import unittest
 from pathlib import Path
 from typing import Iterator
 
-TIERS_VAR = "AUTOMATALL_TEST_TIERS"
-X_DISPLAY_VAR = "AUTOMATALL_TEST_X_DISPLAY"
-BROADWAY_VARS = {"gtk3": "AUTOMATALL_TEST_BROADWAY_GTK3", "gtk4": "AUTOMATALL_TEST_BROADWAY_GTK4"}
+TIERS_VAR = "MICRO_APPS_TEST_TIERS"
+X_DISPLAY_VAR = "MICRO_APPS_TEST_X_DISPLAY"
+BROADWAY_VARS = {"gtk3": "MICRO_APPS_TEST_BROADWAY_GTK3", "gtk4": "MICRO_APPS_TEST_BROADWAY_GTK4"}
 _BROADWAY_DAEMONS = {"gtk3": "broadwayd", "gtk4": "gtk4-broadwayd"}
 
 
@@ -57,7 +57,7 @@ def toolkit_env(toolkit: str | None, base: dict[str, str] | None = None) -> dict
     private = env.get(X_DISPLAY_VAR) or any(env.get(var) for var in BROADWAY_VARS.values())
     if not private and "gui" not in set((env.get(TIERS_VAR) or "").split(",")):
         return env  # unit tier, no private display: nothing draws
-    if env.get("AUTOMATALL_TEST_SHOW") == "1":
+    if env.get("MICRO_APPS_TEST_SHOW") == "1":
         return env  # `run_tests.py --show`: the real display, on purpose
     env.pop("WAYLAND_DISPLAY", None)
     x_display = env.get(X_DISPLAY_VAR)
@@ -124,7 +124,7 @@ def displays() -> Iterator[tuple[dict[str, str], list[str]]]:
     procs: list[subprocess.Popen] = []
     env: dict[str, str] = {}
     notes: list[str] = []
-    runtime_dir = Path(tempfile.mkdtemp(prefix="automatall-test-runtime-"))
+    runtime_dir = Path(tempfile.mkdtemp(prefix="micro-apps-test-runtime-"))
     os.chmod(runtime_dir, 0o700)
     env["XDG_RUNTIME_DIR"] = str(runtime_dir)
     try:
@@ -163,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
         print("usage: python -m tests.headless gtk3|gtk4|qt|tk|none -- command [args…]", file=sys.stderr)
         return 2
     toolkit, command = args[0], args[2:]
-    from automatall.environment import unsnap
+    from micro_apps.environment import unsnap
     unsnap()
     with displays() as (display_env, _notes):
         env = toolkit_env(None if toolkit == "none" else toolkit, {**os.environ, **display_env})

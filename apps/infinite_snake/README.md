@@ -9,7 +9,7 @@ snake still moving wins.
 
 ## Install
 
-    automatall install infinite_snake
+    micro-apps install infinite_snake
 
 It needs no system packages. It runs on Python 3.13 (pygame has no ready-made
 packages for newer versions), which uv downloads if needed. Start it from the app

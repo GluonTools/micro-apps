@@ -53,12 +53,12 @@ class ManagerWindow:
         self.rows: dict[str, dict] = {}   # app id -> status snapshot from the worker
         self.mine: selfupdate.SelfUpdate | None = None   # an update of the manager itself
 
-        root.title("Automatall")
+        root.title("Micro Apps")
         self.icons: dict[tuple[str, int], object] = {}
         window_icon = load_icon(MANAGER_ICON, 64)
         if window_icon is not None:
             root.iconphoto(True, window_icon)
-            self.icons[("automatall", 64)] = window_icon
+            self.icons[("micro-apps", 64)] = window_icon
         root.geometry("980x700")
         root.minsize(760, 480)
         self._build()
@@ -200,7 +200,7 @@ class ManagerWindow:
                 result = work()
             except (CatalogError, ManagerError, OSError) as e:
                 self.events.put(("log", f"error: {e}"))
-                self.events.put(("call", lambda e=e: messagebox.showerror("Automatall", str(e), parent=self.root)))
+                self.events.put(("call", lambda e=e: messagebox.showerror("Micro Apps", str(e), parent=self.root)))
                 result = None
             self.events.put(("call", lambda: self._finish(done, result)))
 
@@ -295,10 +295,10 @@ class ManagerWindow:
         if mine is None:
             self.self_bar.pack_forget()
             return
-        self.self_label.configure(text=f"A new version of Automatall, this manager, is available ({mine.change}).")
-        small = self.icons.get(("automatall", LIST_ICON)) or load_icon(MANAGER_ICON, LIST_ICON)
+        self.self_label.configure(text=f"A new version of Micro Apps, this manager, is available ({mine.change}).")
+        small = self.icons.get(("micro-apps", LIST_ICON)) or load_icon(MANAGER_ICON, LIST_ICON)
         if small is not None:
-            self.icons[("automatall", LIST_ICON)] = small
+            self.icons[("micro-apps", LIST_ICON)] = small
             self.self_icon.configure(image=small)
         self.self_bar.pack(fill="x", pady=(10, 0), after=self.self_bar_anchor)
 
@@ -314,7 +314,7 @@ class ManagerWindow:
             if ok:
                 selfupdate.restart_gui()
                 self.root.destroy()
-        self._in_background(work, done, "Updating Automatall…")
+        self._in_background(work, done, "Updating Micro Apps…")
 
     def icon(self, app: App, size: int):
         """The app's icon file at `size` pixels, or None (Tk 9 reads SVG; older Tk only PNG/GIF)."""
@@ -399,11 +399,11 @@ class ManagerWindow:
                     try:
                         privileged = with_privileges(missing.command, graphical=True)
                     except ManagerError as e:
-                        messagebox.showerror("Automatall", str(e), parent=self.root)
+                        messagebox.showerror("Micro Apps", str(e), parent=self.root)
                         return
             if privileged is None and missing.required:
                 if not missing.command:
-                    messagebox.showerror("Automatall", f"{app.name} needs these system packages, and no package is "
+                    messagebox.showerror("Micro Apps", f"{app.name} needs these system packages, and no package is "
                                          f"known for this system. Install them by hand:\n\n{names}", parent=self.root)
                 return
 
@@ -429,7 +429,7 @@ class ManagerWindow:
 
     def remove_selected(self) -> None:
         row = self._selected()
-        if row and messagebox.askyesno("Automatall", f"Remove {row['app'].name}?", parent=self.root):
+        if row and messagebox.askyesno("Micro Apps", f"Remove {row['app'].name}?", parent=self.root):
             app = row["app"]
 
             def work():
@@ -443,7 +443,7 @@ class ManagerWindow:
             try:
                 self.manager.launch(row["app"])
             except ManagerError as e:
-                messagebox.showerror("Automatall", str(e), parent=self.root)
+                messagebox.showerror("Micro Apps", str(e), parent=self.root)
 
 
 def run_gui(source: Source | None = None) -> int:
@@ -451,7 +451,7 @@ def run_gui(source: Source | None = None) -> int:
         print("The graphical manager needs Tkinter, which this Python lacks.\n"
               "Either install it (Debian/Ubuntu: sudo apt install python3-tk) or reinstall the manager on a\n"
               "uv-managed Python, which includes it:\n"
-              "  uv tool install --managed-python --force git+https://github.com/agussomacal/Automatall.git",
+              "  uv tool install --managed-python --force git+https://github.com/GluonTools/micro-apps.git",
               file=sys.stderr)
         return 1
     root = tk.Tk(className=selfupdate.WM_CLASS)

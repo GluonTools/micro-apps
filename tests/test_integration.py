@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from automatall.catalog import Catalog, Source
+from micro_apps.catalog import Catalog, Source
 from tests.headless import tier, toolkit_env, toolkit_of
 
 REPO = Path(__file__).resolve().parent.parent
@@ -31,7 +31,7 @@ class IntegrationTestCase(unittest.TestCase):
         cls.uv_pythons = _uv_dir("python", "dir")
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix="automatall-it-")
+        tmp = tempfile.TemporaryDirectory(prefix="micro-apps-it-")
         self.addCleanup(tmp.cleanup)
         self.sandbox = Path(tmp.name)
         self.env = {
@@ -44,15 +44,15 @@ class IntegrationTestCase(unittest.TestCase):
             "UV_CACHE_DIR": self.uv_cache,
             "UV_PYTHON_INSTALL_DIR": self.uv_pythons,
         }
-        self.env.pop("AUTOMATALL_CATALOG", None)
+        self.env.pop("MICRO_APPS_CATALOG", None)
 
-    def automatall(self, *args: str, catalog: str | None = str(REPO), executable: list[str] | None = None,
+    def micro_apps(self, *args: str, catalog: str | None = str(REPO), executable: list[str] | None = None,
                    env: dict | None = None) -> str:
-        command = (executable or [sys.executable, "-m", "automatall"])
+        command = (executable or [sys.executable, "-m", "micro_apps"])
         command = command + (["--catalog", catalog] if catalog else []) + list(args)
         result = subprocess.run(command, env=env or self.env, capture_output=True, text=True, timeout=900)
         if result.returncode != 0:
-            self.fail(f"`automatall {' '.join(args)}` failed:\n{result.stdout[-3000:]}\n{result.stderr[-3000:]}")
+            self.fail(f"`micro-apps {' '.join(args)}` failed:\n{result.stdout[-3000:]}\n{result.stderr[-3000:]}")
         return result.stdout
 
     def assert_starts(self, command: str, toolkit: str | None, seconds: float = 5):
@@ -73,19 +73,19 @@ class IntegrationTestCase(unittest.TestCase):
 
 class TestInstallLifecycle(IntegrationTestCase):
     def test_install_launch_remove(self):
-        self.automatall("install", "--skip-system-deps", "symlink_creator")
+        self.micro_apps("install", "--skip-system-deps", "symlink_creator")
 
         entry = self.sandbox / "data" / "applications" / "automatall-symlink_creator.desktop"
         self.assertIn(f" {self.sandbox / 'bin' / 'symlink-creator'}\n", entry.read_text())
         state = json.loads((self.sandbox / "data" / "automatall" / "installed.json").read_text())
         self.assertEqual(state["apps"]["symlink_creator"]["package"], "automatall-symlink-creator")
-        self.assertIn("symlink_creator  v1.0.0", self.automatall("list", "--installed"))
+        self.assertIn("symlink_creator  v1.0.0", self.micro_apps("list", "--installed"))
         self.assert_starts("symlink-creator", "gtk3")
 
-        self.automatall("remove", "symlink_creator")
+        self.micro_apps("remove", "symlink_creator")
         self.assertFalse(entry.exists())
         self.assertFalse((self.sandbox / "bin" / "symlink-creator").exists())
-        self.assertIn("No apps match", self.automatall("list", "--installed"))
+        self.assertIn("No apps match", self.micro_apps("list", "--installed"))
 
 
 class TestNewMachine(IntegrationTestCase):
@@ -96,24 +96,24 @@ class TestNewMachine(IntegrationTestCase):
         subprocess.run(["git", "clone", "-q", str(REPO), str(remote)], check=True)
         subprocess.run(["uv", "tool", "install", "--quiet", "--managed-python", f"git+file://{remote}"],
                        env=self.env, check=True, capture_output=True, timeout=900)
-        manager = [str(self.sandbox / "bin" / "automatall")]
+        manager = [str(self.sandbox / "bin" / "micro-apps")]
         catalog = f"file://{remote}"
 
-        self.assertIn("symlink_creator", self.automatall("list", catalog=catalog, executable=manager))
-        self.automatall("install", "--skip-system-deps", "symlink_creator", catalog=catalog, executable=manager)
-        self.assertIn("up to date", self.automatall("update", "--check", catalog=catalog, executable=manager))
+        self.assertIn("symlink_creator", self.micro_apps("list", catalog=catalog, executable=manager))
+        self.micro_apps("install", "--skip-system-deps", "symlink_creator", catalog=catalog, executable=manager)
+        self.assertIn("up to date", self.micro_apps("update", "--check", catalog=catalog, executable=manager))
 
         logic = remote / "apps" / "symlink_creator" / "src" / "symlink_creator" / "logic.py"
         logic.write_text(logic.read_text() + "\n# upstream change\n")
         self.git(remote, "commit", "-qam", "change symlink_creator")
-        out = self.automatall("update", "--check", catalog=catalog, executable=manager)
+        out = self.micro_apps("update", "--check", catalog=catalog, executable=manager)
         self.assertIn("symlink_creator: update available (changed since installed)", out)
 
-        self.assertIn("Updated: symlink_creator", self.automatall("update", catalog=catalog, executable=manager))
+        self.assertIn("Updated: symlink_creator", self.micro_apps("update", catalog=catalog, executable=manager))
         installed = next((self.sandbox / "tools" / "automatall-symlink-creator").glob(
             "lib/python*/site-packages/symlink_creator/logic.py"))
         self.assertIn("# upstream change", installed.read_text())
-        self.assertIn("up to date", self.automatall("update", "--check", catalog=catalog, executable=manager))
+        self.assertIn("up to date", self.micro_apps("update", "--check", catalog=catalog, executable=manager))
 
 
 class TestAppGenerator(IntegrationTestCase):
@@ -127,8 +127,8 @@ class TestAppGenerator(IntegrationTestCase):
                         "sys.exit(0 if ok else msg)", str(catalog / "apps")],
                        check=True, capture_output=True, timeout=600)
 
-        self.assertIn("word_counter", self.automatall("list", catalog=str(catalog)))
-        self.automatall("install", "--skip-system-deps", "word_counter", catalog=str(catalog))
+        self.assertIn("word_counter", self.micro_apps("list", catalog=str(catalog)))
+        self.micro_apps("install", "--skip-system-deps", "word_counter", catalog=str(catalog))
         self.assert_starts("word-counter", "gtk3")
 
 
@@ -140,7 +140,7 @@ class TestEveryApp(IntegrationTestCase):
                 missing = [d.name for d in app.system_dependencies if not d.optional and not d.is_satisfied()]
                 if missing:
                     self.skipTest(f"{app.id} needs {', '.join(missing)} on this machine")
-                self.automatall("install", "--skip-system-deps", app.id)
+                self.micro_apps("install", "--skip-system-deps", app.id)
                 self.assert_starts(app.command, toolkit_of([d.name for d in app.system_dependencies]))
 
 

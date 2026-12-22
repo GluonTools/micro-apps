@@ -1,4 +1,4 @@
-"""Command line: `automatall list | info | check | install | remove | update | run | gui | menu-entry`."""
+"""Command line: `micro-apps list | info | check | install | remove | update | run | gui | menu-entry`."""
 from __future__ import annotations
 
 import argparse
@@ -140,15 +140,15 @@ def cmd_update(manager: Manager, args) -> int:
             print(f"{app.id}: update available ({change})")
         mine = manager.self_update()
         if mine:
-            print(f"automatall (this manager): update available ({mine.change})")
+            print(f"micro-apps (this manager): update available ({mine.change})")
         if not outdated and not mine:
             print("Everything is up to date.")
         return 0
     apps = [manager.catalog.get(a) for a in args.apps] if args.apps else None
     updated = [a.id for a in manager.update(apps, force=args.force)]
-    if apps is None and manager.self_update():   # `automatall update` with no apps named: the manager too
+    if apps is None and manager.self_update():   # `micro-apps update` with no apps named: the manager too
         manager.update_self()
-        updated.append("automatall (this manager)")
+        updated.append("micro-apps (this manager)")
     print("Updated: " + ", ".join(updated) if updated else "Everything is up to date.")
     return 0
 
@@ -175,17 +175,17 @@ def cmd_menu_entry(manager: Manager, args) -> int:
     for app in manager.repair_launchers():
         print(f"Repaired the app-menu entry of {app.name}")
     if not entry:
-        print("automatall-gui is not on PATH; install the manager with `uv tool install` first.", file=sys.stderr)
+        print("micro-apps-gui is not on PATH; install the manager with `uv tool install` first.", file=sys.stderr)
         return 1
     print(f"Added to the app menu: {entry}")
     return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="automatall", description="Install and launch small personal apps.")
-    parser.add_argument("--version", action="version", version=f"automatall {__version__}")
+    parser = argparse.ArgumentParser(prog="micro-apps", description="Install and launch small personal apps.")
+    parser.add_argument("--version", action="version", version=f"micro-apps {__version__}")
     parser.add_argument("--catalog", metavar="SOURCE",
-                        help="catalog folder or git URL (URL#branch); default: AUTOMATALL_CATALOG, "
+                        help="catalog folder or git URL (URL#branch); default: MICRO_APPS_CATALOG, "
                              "~/.config/automatall/config.yaml, this checkout, then GitHub")
     parser.add_argument("--refresh", action="store_true", help="fetch the latest catalog before acting")
     sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")

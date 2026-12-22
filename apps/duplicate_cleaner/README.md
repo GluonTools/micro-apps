@@ -9,7 +9,7 @@ The window is titled "Duplicate Finder".
 
 ## Install
 
-    automatall install duplicate_cleaner
+    micro-apps install duplicate_cleaner
 
 It needs GTK 4 and Libadwaita, plus a C compiler, pkg-config and the
 GObject-introspection and Cairo development headers (PyGObject is compiled

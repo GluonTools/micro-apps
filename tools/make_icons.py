@@ -1,6 +1,6 @@
 """The icon family: a rounded square in the app's colour with a white symbol.
 
-    python3 tools/make_icons.py          # rewrites apps/<id>/icon.svg and automatall/icon.svg
+    python3 tools/make_icons.py          # rewrites apps/<id>/icon.svg and micro_apps/icon.svg
 
 Colours by kind: red for PDF tools, blue for files and folders, green for
 syncing and games, purple for media and making apps, grey for examples.
@@ -16,7 +16,7 @@ F = 'fill="#fff"'
 
 APPS = {
     # id: (name, top colour, bottom colour, glyph)
-    "automatall": ("Automatall", "#5e5c64", "#3d3846", f'''
+    "micro-apps": ("Micro Apps", "#5e5c64", "#3d3846", f'''
         <rect x="30" y="30" width="30" height="30" rx="7" {F}/><rect x="68" y="30" width="30" height="30" rx="7" {F} opacity=".75"/>
         <rect x="30" y="68" width="30" height="30" rx="7" {F} opacity=".75"/><rect x="68" y="68" width="30" height="30" rx="7" {F}/>'''),
     "musiqiya": ("Musiqiya", "#c061cb", "#813d9c", f'''
@@ -72,8 +72,8 @@ for app_id, (name, top, bottom, glyph) in APPS.items():
   <g>{glyph}</g>
 </svg>
 '''
-    target = ROOT / "automatall" / "icon.svg" if app_id == "automatall" else ROOT / "apps" / app_id / "icon.svg"
-    if app_id != "automatall" and not (target.parent / "app.yaml").exists():
+    target = ROOT / "micro_apps" / "icon.svg" if app_id == "micro-apps" else ROOT / "apps" / app_id / "icon.svg"
+    if app_id != "micro-apps" and not (target.parent / "app.yaml").exists():
         print(f"{app_id}: lives in its own repository; copy its icon there:")
         target = ROOT / "build" / "icons" / f"{app_id}.svg"
         target.parent.mkdir(parents=True, exist_ok=True)

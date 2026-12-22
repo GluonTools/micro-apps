@@ -1,4 +1,4 @@
-# Automatall catalog entry. Package name, version, Python deps and the command
+# Micro Apps catalog entry. Package name, version, Python deps and the command
 # come from pyproject.toml; this file holds what the manager shows and checks.
 name: "Duplicate Cleaner"
 description: "Finds duplicate files in a folder and cleans the extra ones."
