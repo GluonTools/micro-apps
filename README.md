@@ -34,13 +34,13 @@ Each app's page says what it does, how to use it and where it keeps its data.
 The only prerequisite is [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
 ```bash
-uv tool install --managed-python git+https://github.com/GluonTools/micro-apps.git
-micro-apps-gui
+uv tool install --managed-python git+https://github.com/GluonTools/micro-apps.git && micro-apps menu-entry
 ```
 
-The first time it runs, the manager adds itself, with its icon, to the system
-app menu (`micro-apps menu-entry --remove` takes it out for good, and
-`micro-apps menu-entry` puts it back). Run from a checkout (`uv run main.py`),
+Then open **Micro Apps** from the system app menu, or run `micro-apps-gui`. The
+second half of the command adds the menu entry, as `uv` cannot do it while
+installing; the manager also adds it the first time it runs
+(`micro-apps menu-entry --remove` takes it out for good). Run from a checkout (`uv run main.py`),
 it does the same, starting the checkout. Each time it starts, it also puts
 back the menu entries and icons of installed apps that are missing or out of
 date, so a new machine or a cleared `~/.local/share` needs nothing by hand.
