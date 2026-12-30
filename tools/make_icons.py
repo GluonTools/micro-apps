@@ -3,7 +3,8 @@
     python3 tools/make_icons.py          # rewrites apps/<id>/icon.svg and micro_apps/icon.svg
 
 Colours by kind: red for PDF tools, blue for files and folders, green for
-syncing and games, purple for media and making apps, grey for examples.
+syncing and games, purple for media and making apps, teal for writing, grey for
+examples.
 To add an app, add a line to APPS (128×128 canvas, symbol within ~20–108).
 """
 from pathlib import Path
@@ -43,6 +44,9 @@ APPS = {
     "projects_manager": ("Projects Manager", "#3584e4", "#1c71d8", f'''
         <path d="M22 40 q0 -8 8 -8 h22 l8 8 h38 q8 0 8 8 v42 q0 8 -8 8 h-68 q-8 0 -8 -8 z" {W}/>
         <path d="M40 62 l6 6 10 -12 M64 64 h24 M40 82 h48" {w(6)}/>'''),
+    "latex_tools": ("LatexTools", "#33b2a4", "#1a7268", f'''
+        <path d="M84 28 h-52 l26 34 -26 34 h40" {W}/>
+        <path d="M94 62 l5 13 13 5 -13 5 -5 13 -5 -13 -13 -5 13 -5 z" {F}/>'''),
     "sync_master": ("Sync Master", "#2ec27e", "#26a269", f'''
         <path d="M30 60 a34 34 0 0 1 60 -20 M98 68 a34 34 0 0 1 -60 20" {W}/>
         <path d="M92 26 v16 h-16 M36 102 v-16 h16" {W}/><rect x="56" y="50" width="16" height="28" rx="3" {F}/>'''),
