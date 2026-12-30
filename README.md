@@ -21,6 +21,7 @@ Each app's page says what it does, how to use it and where it keeps its data.
 | <img src="apps/symlink_creator/icon.svg" alt="" width="32"> | [Symlink Creator](apps/symlink_creator/README.md) | Create symbolic links without the terminal |
 | <img src="apps/the_file_land/icon.svg" alt="" width="32"> | [The File Land](apps/the_file_land/README.md) | Place files and folders on a map as markers and open them from there |
 | <img src="apps/projects_manager/icon.svg" alt="" width="32"> | [Projects Manager](apps/projects_manager/README.md) | Create projects with the same folder layout every time and track their status |
+| <img src="apps/latex_tools/icon.svg" alt="" width="32"> | [LatexTools](apps/latex_tools/README.md) | Clean up LaTeX files: one sentence per line or wrapped lines, unused labels, equation numbers without a label |
 | <img src="apps/pdf_compressor/icon.svg" alt="" width="32"> | [PDF Compressor](apps/pdf_compressor/README.md) | Make PDF files smaller with Ghostscript |
 | <img src="apps/pdf_concatenator/icon.svg" alt="" width="32"> | [PDF Concatenator](apps/pdf_concatenator/README.md) | Join several PDF files into one |
 | <img src="apps/pdf_sanitizer/icon.svg" alt="" width="32"> | [PDF Sanitizer](apps/pdf_sanitizer/README.md) | Remove hidden text and metadata from a PDF by turning its pages into images |
@@ -195,7 +196,6 @@ external:
 # Roadmap
 
 - APP: overleaf connector to local files and git.
-- APP: clean latex: find unused references/equations etc and change them.
 - APP: syncthin
 - APP: sanitize .bib files (check for published preprints; clean entries)
 - Manager: a help button beside each app that shows its README.
